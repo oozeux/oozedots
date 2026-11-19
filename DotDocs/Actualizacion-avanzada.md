@@ -4,6 +4,8 @@ Resumen en el [README](../README.md). Guía completa: [UPDATING.md](../UPDATING.
 
 ## Qué hace `update-oozedots.sh`
 
+Sin opciones abre un menú (flechas y Enter) para elegir entre actualizar, solo buscar novedades, actualizar también el sistema (Arch) o forzar.
+
 1. Lista los commits nuevos; aparta tus cambios locales (stash), actualiza y los reaplica. Si la rama divergió, ofrece rebase.
 2. En Arch: opcionalmente actualiza el sistema, instala paquetes nuevos y refresca `tachidesk`.
 3. Extrae `OozeShell.zip` si cambió (respaldo en `~/.local/share/oozeshell/backups/`) y recompila el núcleo nativo si cambió el shell o Qt.

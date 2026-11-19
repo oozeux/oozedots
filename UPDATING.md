@@ -14,6 +14,8 @@ OozeDots incluye un actualizador que pone al día tu instalación con un solo co
 bash ~/dotfiles/update-oozedots.sh
 ```
 
+Sin opciones, en una terminal, se abre un **menú con letras grandes** (flechas y Enter): *Actualizar ahora*, *Solo buscar novedades*, *Actualizar y también todo el sistema* (solo Arch), *Forzar* y *Salir*. Si pasas cualquier opción, el menú no aparece.
+
 El actualizador muestra qué hay de nuevo, lo aplica y pregunta antes de hacer algo opcional. Al terminar, ofrece recargar Hyprland y reiniciar OozeShell.
 
 Para saber si hay una actualización disponible sin cambiar nada:
@@ -36,7 +38,7 @@ bash ~/dotfiles/update-oozedots.sh --check
 
 ## Qué hace, en orden
 
-1. **Comprobación.** Revisa que existe una instalación, detecta tu distro y consulta el remoto. Si no hay nada nuevo, termina con «Already up to date».
+1. **Comprobación.** Revisa que existe una instalación, detecta tu distro y consulta el remoto. Si no hay nada nuevo, termina con «Ya está todo al día».
 2. **Repositorio.** Aparta tus cambios locales (stash), actualiza los dotfiles y los vuelve a aplicar.
 3. **Arch** (solo en Arch):
    - Actualización del sistema, si la aceptas.
@@ -97,10 +99,10 @@ Si la carpeta vieja `~/dotfiles/OozeWalls` quedó en tu disco después de actual
 
 ## Problemas frecuentes
 
-**«No existing install detected»**
+**«No hay una instalación existente»**
 Ejecuta primero `install-oozedots.sh`. El actualizador solo funciona sobre una instalación existente.
 
-**«The current branch has no upstream»**
+**«La rama actual no tiene upstream»**
 Define uno con:
 ```bash
 git -C ~/dotfiles branch --set-upstream-to=origin/main
@@ -131,7 +133,7 @@ Comprueba que `cargo --version` funciona y reintenta con:
 bash ~/.local/share/oozewalls/src/install.sh
 ```
 
-**«OozeWalls.zip not found»**
+**«No se encontró OozeWalls.zip»**
 Pon `OozeWalls.zip` en `~/dotfiles`. Mientras no esté, el motor instalado se deja como está.
 
 **No se actualizaron los paquetes del AUR**
@@ -146,8 +148,11 @@ Las funciones comunes con el instalador (`BASE`, `config_items`, `check_hyprland
 
 | Función | Estado | Por qué |
 | --- | --- | --- |
-| `nothing_to_do` y el bloque `--check` de `main` | Vigilar | Deciden si hay algo que hacer y repiten las mismas condiciones. Si añades algo que pueda cambiar (otro zip, otra comprobación), súmalo en los dos sitios o el actualizador dirá «Already up to date» sin mirarlo. |
+| `nothing_to_do` y el bloque `--check` de `main` | Vigilar | Deciden si hay algo que hacer y repiten las mismas condiciones. Si añades algo que pueda cambiar (otro zip, otra comprobación), súmalo en los dos sitios o el actualizador dirá «Ya está todo al día» sin mirarlo. |
 | `unstash_local` | Vigilar | Es el único punto con `git reset --hard`. Es seguro porque `git stash pop` conserva el stash cuando hay conflicto, así que tus cambios siguen ahí. Si lo cambias por otra forma de reaplicarlos, revisa que el stash no se borre antes de tiempo. |
 | `save_autogen` y `restore_autogen` | Vigilar | Dependen de la ruta `.config/hypr/modules/appearance/autogen` y de las marcas `skip-worktree` que pone el instalador. Si cambia la ruta, cámbiala en los dos scripts. |
 | `qt_version` | Conviene cambiar | Solo consulta `qt6-base` con pacman. En NixOS `qt_changed` nunca es verdadero y el núcleo nativo solo se recompila cuando cambia el shell. Sería mejor leer la versión de Qt con la que se compiló y compararla con la de `quickshell`. |
 | `update_packages` y `link_configs` | Vigilar | Leen sus listas del instalador por su formato exacto. Si no las encuentran, avisan y omiten la revisión. |
+| `quick_arch` | Vigilar | Repite la condición de `detect_distro` (existe `/etc/arch-release` y `pacman`) para saber, antes del menú, si ofrecer la opción del sistema y cuántas fases mostrar. Si cambias una, cambia la otra. |
+| `show_menu` | Vigilar | Interpreta la elección por el principio de su texto. Si cambias el texto de una opción, cambia también su `case`. |
+| Bloque `# ── Interfaz ──` | Vigilar | Copia literal del instalador (ver [INSTALLER.md](INSTALLER.md#qué-vigilar-o-conviene-cambiar)). Los cambios van en los dos scripts. |

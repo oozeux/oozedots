@@ -6,12 +6,14 @@ Primer paso casi siempre: ejecutar el programa desde una terminal y leer el erro
 
 | Problema | Solución |
 | --- | --- |
-| `Could not find .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
+| `No se encontró .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
 | No aparece la pregunta de OozeWalls | Falta `OozeWalls.zip` en `~/dotfiles`. |
-| `Dotfiles directory not found` | El repositorio debe estar en `~/dotfiles`. |
+| `No se encontró la carpeta de los dotfiles` | El repositorio debe estar en `~/dotfiles`. |
 | Se niega a ejecutarse | Úsalo como usuario normal, sin `sudo`. |
 | `Permission denied` | `chmod +x install-oozedots.sh` |
-| Pregunta por un archivo existente | `y` respalda y enlaza; `n` conserva el tuyo. |
+| Pregunta por un archivo existente | Sí respalda y enlaza; No conserva el tuyo. |
+| Las flechas no mueven el menú | Usa el número de la opción o `S`/`N`; algunas terminales envían otra secuencia para las flechas. |
+| Los botones o los marcos se ven torcidos | Tu terminal no usa UTF-8: genera una locale UTF-8 y vuelve a abrir la terminal. |
 | Paquetes de Arch sin instalar | Se listan al final. Busca con `pacman -Ss` o `paru -Ss`; `matugen`, `mpvpaper`, `awww` y fuentes pueden requerir AUR. |
 | Aviso de `hyprland` anterior a 0.55 | Actualiza Hyprland. |
 | OozeWalls no compila | `bash ~/.local/share/oozewalls/src/install.sh` y verifica `cargo --version`. |

@@ -2,7 +2,7 @@
 -- Se regenera cada vez que cambiás algo desde el panel de apariencia.
 return {
     gaps_in = 3,
-    gaps_out = 6,
+    gaps_out = { top = 6, right = 3, bottom = 6, left = 3 },
     border_size = 0,
     rounding = 10,
     rounding_power = 5,

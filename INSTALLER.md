@@ -34,11 +34,11 @@ El script se ejecuta de arriba abajo en seis etapas:
 ```text
 1. Preparación     variables y funciones auxiliares
 2. Comprobaciones  ¿no eres root? ¿existe ~/dotfiles? ¿está OozeShell.zip? ¿es una actualización?
-3. Cuestionario    preguntas, revisión de tus respuestas y confirmación (aún no se cambia nada)
+3. Cuestionario    menú principal (rápida o personalizada), preguntas, revisión y confirmación (aún no se cambia nada)
 4. Instalación     Arch  → instala paquetes y compila lo opcional
                    Otras → escribe la lista de dependencias (NixOSInstallation.md)
 5. Enlazado        enlaces simbólicos, permisos de ejecución, migraciones de configuración
-6. Cierre          OozeWalls, env.lua, ajustes de git y resumen final
+6. Cierre          env.lua, ajustes de git, OozeWalls y resumen final
 ```
 
 ---
@@ -59,8 +59,11 @@ El script se ejecuta de arriba abajo en seis etapas:
 
 | Opción | Efecto |
 | --- | --- |
-| `-y`, `--yes` | Acepta la respuesta sugerida a cada pregunta (modo desatendido). |
+| `-y`, `--yes` | Acepta la respuesta sugerida a cada pregunta (modo desatendido, sin menú). |
+| `-n`, `--dry-run` | Modo prueba: hace el menú y las preguntas, muestra el plan y los archivos tuyos que chocarían, y termina sin cambiar nada. |
 | `-h`, `--help` | Muestra la ayuda. |
+
+Sin opciones y en una terminal se abre un **menú con letras grandes** que se maneja con las flechas y Enter. Sin terminal (por ejemplo, con una tubería) las preguntas vuelven a ser de texto: `S/n` y números.
 
 ---
 
@@ -90,15 +93,20 @@ El script se ejecuta de arriba abajo en seis etapas:
 
 | Función | Qué hace |
 | --- | --- |
-| `ask_yes_no` | Hace una pregunta y repite hasta que la respuesta empieza por `y` o `n`. Con `--yes` usa la sugerida. |
-| `ask_choice` | Muestra un menú numerado y devuelve la opción elegida. |
+| `ask_yes_no` | Dibuja dos botones SÍ / NO (←/→, Enter, o la tecla S/N). Sin terminal pregunta por texto. Con `--yes` o en modo rápido usa la respuesta sugerida. |
+| `ask_choice` | Dibuja un menú vertical (↑/↓, Enter o el número) y guarda la opción elegida en la variable que le pases. |
+| `ui_big`, `ui_hero`, `ui_phase`, `ui_step` | Letras grandes de 5 filas con degradado, banner de bienvenida, títulos de fase y encabezados de paso con barra de progreso (`UI_TOTAL` es el número de pasos). |
+| `ui_key` | Lee una tecla (flechas incluidas) y la deja en `UI_KEY`. |
+| `show_plan` | Imprime el plan del modo `--dry-run`. Vigilar: es una lista escrita a mano de lo que hace cada etapa; si añades una acción nueva al instalador, añádela aquí o el plan quedará incompleto. |
+| `show_about` | Pantalla «Ver qué incluye el instalador» del menú principal. |
+| `on_exit` | Detiene el mantenimiento de `sudo` y vuelve a mostrar el cursor, también con Ctrl+C. |
 | `resolve_conflict` | Aplica `CONFLICT_POLICY` cuando algo real bloquea un enlace. |
 | `sudo_keepalive_start` | Pide la contraseña de `sudo` una vez y la mantiene viva mientras el script corre. |
 | `create_symlink` | Enlaza un archivo del repositorio a tu carpeta personal. Lo omite si ya está bien, reemplaza un enlace equivocado y pregunta antes de apartar un archivo real. |
 | `oozeshell_tools`, `oozeshell_services` | Encuentran las carpetas `Tools` y `Services` dentro de OozeShell. Los zips antiguos usaban otros nombres (`tools`, y `Services` en la raíz); estas funciones comprueban qué estructura hay, así que los zips viejos y los nuevos se instalan bien. Se llaman después de extraer el zip. |
 | `file_hash`, `state_set` | Calculan la huella de un zip y la guardan en `STATE_FILE`. |
 | `unzip_to` | Descomprime un zip con `unzip`. Solo si no estás en Arch y falta `unzip`, usa un `nix-shell` temporal. |
-| `extract_oozeshell` | Mueve la carpeta `OozeShell` actual a los respaldos, descomprime la nueva, borra cualquier carpeta de compilación nativa vieja y anota la huella del zip. |
+| `extract_oozeshell` | Mueve la carpeta `OozeShell` actual a los respaldos y descomprime la nueva. Comprueba que aparezca `OozeShell/shell.qml`; si no, o si `unzip` falla, restaura la anterior y el instalador se detiene. Después borra cualquier compilación nativa vieja y anota la huella del zip. |
 | `build_native` | Compila el núcleo nativo en C++ y anota el éxito en `NATIVE_OK`. |
 | `maybe_build_native_other` | Lo mismo, para sistemas que no son Arch. Usa `nix-shell` si existe. |
 | `extract_oozewalls` | Vacía `OOZEWALLS_SRC` **sin tocar `target`** (la caché de compilación) y descomprime `OozeWalls.zip` ahí. |
@@ -115,26 +123,29 @@ Solo en Arch: `pkg_installed`, `install_pkgs`, `install_first`, `check_hyprland`
 1. **Comprobación de root.** Se detiene si eres root. Los enlaces acabarían en `/root` y `makepkg` se niega a correr como root de todos modos.
 2. **Carpeta de dotfiles.** Se detiene si `~/dotfiles` no existe.
 3. **`OozeShell.zip`.** Se detiene si falta `~/dotfiles/OozeShell.zip`.
-4. **Detección de actualización.** Si `~/.config/hypr` ya es un enlace al repositorio, el script pasa a *modo actualización* (ver Etapa 6).
+4. **`OozeWalls.zip`.** Solo informa si falta; sin él no aparece la pregunta de OozeWalls.
+5. **Detección de actualización.** Si `~/.config/hypr` ya es un enlace al repositorio, el script pasa a *modo actualización* (ver Etapa 6).
 
 ---
 
 ## Etapa 3 — Cuestionario y revisión
+
+Antes del cuestionario, el **menú principal** ofrece *Instalación rápida* (todas las preguntas reciben su respuesta sugerida, que verás en el resumen; variable `QUICK`), *Instalación personalizada*, *Ver qué incluye* y *Salir*.
 
 El cuestionario reúne todas las respuestas **antes** de tocar nada. Está dividido
 en secciones numeradas (5 en Arch, 4 en otras distribuciones).
 
 | Sección | Qué pregunta | Variable |
 | --- | --- | --- |
-| *(previa)* | «¿Instalas en Arch Linux?». La sugerencia sale de si existen `/etc/arch-release` y `pacman`. Si dices que sí pero no los encuentra, avisa y pregunta si continúas. | `IS_ARCH` |
-| **1. System** | Arch: instalar `paru` (solo si no hay ayudante de AUR) y actualizar todo el sistema. Otras: ofrece un `nix-shell` temporal si falta `unzip`. | `OPT_PARU`, `OPT_UPDATE` |
-| **2. Desktop** | Arch: qué terminal, activar servicios y Waybar. Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERM_CHOICE`, `OPT_SERVICES`, `OPT_WAYBAR`, `INSTALL_LEGACY` |
-| **3. Extras and hardware** *(solo Arch)* | Paquete de extras, Suwayomi (y si se arranca al terminar) y variables de NVIDIA. | `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA` |
-| **4. Optional builds** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
-| **5. Existing files** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo, o conservar la tuya. | `CONFLICT_POLICY` |
+| *(previa)* | «¿Estás instalando en Arch Linux?». La sugerencia sale de si existen `/etc/arch-release` y `pacman`. Si dices que sí pero no los encuentra, avisa y pregunta si continúas. | `IS_ARCH` |
+| **1. Sistema** | Arch: instalar `paru` (solo si no hay ayudante de AUR) y actualizar todo el sistema. Otras: ofrece un `nix-shell` temporal si falta `unzip`. | `OPT_PARU`, `OPT_UPDATE` |
+| **2. Escritorio** | Arch: qué terminal, activar servicios y Waybar. Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERM_CHOICE`, `OPT_SERVICES`, `OPT_WAYBAR`, `INSTALL_LEGACY` |
+| **3. Extras y hardware** *(solo Arch)* | Paquete de extras, Suwayomi (y si se arranca al terminar) y variables de NVIDIA. | `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA` |
+| **4. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
+| **5. Archivos existentes** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo, o conservar la tuya. | `CONFLICT_POLICY` |
 
 Después viene la **revisión**: una tabla con todas tus respuestas y la pregunta
-final «Start the installation?». Si respondes que no, el script termina sin
+final «¿Empezar la instalación?». Si respondes que no, el script termina sin
 haber cambiado nada.
 
 ---
@@ -268,18 +279,18 @@ llamar al IPC (`oozeshell apps open browser`). El script avisa si
 
 | Bloque | Qué ocurre |
 | --- | --- |
-| **Motor OozeWalls** | Solo si lo pediste y existe `OozeWalls.zip`. Ver [Compilaciones opcionales](#compilaciones-opcionales). |
 | **Arch: env.lua** | Respalda `hypr/modules/system/env.lua`, activa la línea de la sugerencia de Electron y, si dijiste que sí a NVIDIA, las dos líneas de NVIDIA. Funciona quitando el `--` inicial de las líneas comentadas. |
 | **Núcleo nativo: QML_IMPORT_PATH** | Si la compilación nativa funcionó, añade una línea a `env.lua` para que Quickshell encuentre el módulo. Tienes que cerrar sesión y volver a entrar una vez. |
 | **Modo actualización** | Solo si se detectó una instalación existente. Le dice a git que ignore los cambios locales en `hypr/modules/appearance/autogen`, porque OozeShell regenera esos archivos. Se imprime el comando para deshacerlo. |
-| **Resumen** | Lista todo lo que haya en `FAILED`, y luego muestra cómo iniciar OozeShell y qué partes opcionales están activas. |
+| **Motor OozeWalls** | Su propio paso, al final para que una compilación lenta no retrase lo demás. Solo si lo pediste y existe `OozeWalls.zip`. Ver [Compilaciones opcionales](#compilaciones-opcionales). |
+| **Resumen** | Muestra «LISTO» (o «CASI LISTO» si hay algo en `FAILED`, que además se lista) y luego muestra cómo iniciar OozeShell y qué partes opcionales están activas. |
 
 ---
 
 ## Compilaciones opcionales
 
 Las dos son opcionales. Cada una viaja como un archivo comprimido en la raíz de
-los dotfiles y se pregunta en la sección **Optional builds** del cuestionario.
+los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuestionario.
 
 ### Núcleo nativo de OozeShell (C++)
 
@@ -301,7 +312,7 @@ los dotfiles y se pregunta en la sección **Optional builds** del cuestionario.
 | Destino | `oozewalls`, `oozewalls-gui` y `oozewalls-live` en `~/.local/bin`, más el icono y la entrada del lanzador. |
 | Arch | Instala `rust` (si falta `cargo`), `pkgconf`, `mpv`, `wayland`, `libxkbcommon`, `mesa`, `libglvnd`, `fontconfig`, `freetype2`, `libx11`, `libxcursor`, `libxrandr`, `libxi`, `xdg-desktop-portal` y `xdg-desktop-portal-gtk`. **No usa Nix**: `install.sh` solo mira `/nix/store` si existe, y en Arch instala los programas directamente. |
 | NixOS | Usa `nix-shell -p cargo rustc gcc pkg-config`. `install.sh` resuelve las librerías en `/nix/store` e instala envoltorios que fijan `LD_LIBRARY_PATH`. |
-| Si falla | Se anota `oozewalls (build)` en `FAILED`; reintenta con `bash ~/.local/share/oozewalls/src/install.sh`. |
+| Si falla | Se anota `oozewalls (compilación)` en `FAILED`; reintenta con `bash ~/.local/share/oozewalls/src/install.sh`. |
 
 ---
 
@@ -346,12 +357,16 @@ Cada fila dice si el código **debe mantenerse vigilado** (funciona, pero otra p
 | --- | --- | --- |
 | `BASE` y `config_items` | Vigilar | El actualizador los lee con `sed` buscando su sangría exacta (`  BASE=(` … `  )` y `config_items=(` … `)`) y separa por espacios. Si los reformateas, los mueves de nivel o metes líneas que no sean nombres, el actualizador deja de revisar paquetes o enlaces y solo muestra un aviso. |
 | Texto de respaldo de `NixOSInstallation.md` | Conviene cambiar | Duplica en el script el archivo del repositorio, que siempre viene con él, así que casi nunca se usa. Mientras exista, debe ser idéntico; compruébalo con el comando de abajo. Lo más simple sería quitarlo y mostrar un error si el archivo falta. |
-| `extract_oozeshell` | Conviene cambiar | Mueve OozeShell a los respaldos antes de descomprimir y, si `unzip` falla, aborta sin devolverlo a su sitio. La versión del actualizador sí lo restaura; conviene copiarla. |
 | Lista `scripts=(...)` | Conviene cambiar | Casi toda es redundante con el barrido de `*.sh` y `*.py`, y envejece cuando se renombra algo dentro de los zips. El actualizador ya barre todo `.config` y podría usarse lo mismo aquí. |
 | `migrate_ipc_binds` y los respaldos de `env.lua` | Conviene cambiar | Dejan el `.bak-<fecha>` junto al archivo. Como `~/.config/hypr` es un enlace al repositorio, esas copias suelen acabar dentro de él. El actualizador las guarda en `~/.local/share/oozeshell/backups`; conviene igualar. La función está además duplicada en ambos scripts: si cambias un `sed`, cámbialo en los dos. |
 | `check_hyprland` | Vigilar | El mínimo `0.55.0` está escrito en los dos scripts y en los textos de README y UPDATING. Súbelo en todos a la vez. |
-| `tachidesk_ctl_body` | Vigilar | El actualizador compara el comando instalado con su propia copia del texto. Si dejan de ser idénticos, ofrecerá «refrescarlo» en cada ejecución. |
-| Rutas dentro de los zips | Vigilar | Los scripts dan por hecho `Tools/build-native.sh`, `native/shell.nix`, `Tools/fonts/99-oozeshell-pixel.conf`, `Tools/oozeshell`, `Tools/ooze-launch.sh` y, en OozeWalls, `install.sh` y `Cargo.toml`. Si renombras algo de eso, la mayoría de los pasos se omiten con un aviso, pero `chmod +x` sobre `install.sh` no se comprueba y con `set -e` detendría el script. |
+| `tachidesk_ctl_body` | Vigilar | El actualizador compara el comando instalado con su propia copia del texto (incluido el mensaje `Uso:`). Si dejan de ser idénticos, ofrecerá «refrescarlo» en cada ejecución. |
+| Bloque `# ── Interfaz ──` | Vigilar | Es una copia literal en ambos scripts, para que cada uno funcione solo. Si cambias algo en uno, cámbialo en el otro. Moverlo a un archivo común lo evitaría, pero cada script dependería de un tercer archivo. |
+| `UI_FONT` y `ui_ascii` | Vigilar | La fuente grande solo tiene A-Z, 0-9 y `- . !`; cualquier otro carácter sale como espacio. `ui_ascii` quita los acentos. Al añadir un título nuevo, comprueba que solo use esos caracteres. |
+| `ui_key` | Vigilar | Reconoce las flechas como `ESC [ A/B/C/D`. Algunas terminales envían `ESC O A`; ahí las flechas no responden, pero el número y S/N siguen funcionando. Si lo amplías, prueba en una terminal real. |
+| `case "$MENU_CHOICE"` y `case "$CONFLICT_CHOICE"` | Vigilar | Comparan por el principio del texto de cada opción. Si cambias el texto de una opción del menú, cambia también su `case` o caerá en la opción por defecto. |
+| Forzado de `LC_ALL=C.UTF-8` | Vigilar | Se aplica solo si tu locale no es UTF-8, para que los marcos y el ancho de los botones salgan bien. Si tu sistema no tiene esa locale, genera una UTF-8 en vez de quitar la línea. |
+| Rutas dentro de los zips | Vigilar | Los scripts dan por hecho `Tools/build-native.sh`, `native/shell.nix`, `Tools/fonts/99-oozeshell-pixel.conf`, `Tools/oozeshell`, `Tools/ooze-launch.sh` y, en OozeWalls, `install.sh` y `Cargo.toml`. Si renombras algo de eso, la mayoría de los pasos se omiten con un aviso, y si falta `install.sh` en OozeWalls se anota en `FAILED`. Un OozeShell sin `shell.qml` se rechaza y se restaura el anterior. |
 | `oozeshell_tools`, `oozeshell_services` | Conviene cambiar | Las rutas alternativas (`tools`, y `Services` en la raíz) solo existen para zips antiguos. Cuando ya no los soportes, déjalas fijas. |
 | `DOTFILES="$HOME/dotfiles"` | Vigilar | Está fijo en los dos scripts, en la detección de instalación existente y en los textos. Cambiar la carpeta rompería las instalaciones actuales, cuyos enlaces apuntan a `~/dotfiles`. Por eso OozeDots conserva esa ruta. |
 

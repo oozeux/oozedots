@@ -6,7 +6,7 @@
 --  Wiki: https://wiki.hypr.land/Configuring/Basics/Autostart/
 -- ============================================================================
 
-local progs = require("modules.startup.functions.progs")
+-- local progs = require("modules.startup.functions.progs")
 
 hl.on("hyprland.start", function()
 
@@ -15,7 +15,7 @@ hl.on("hyprland.start", function()
     -- =========================================================================
 
     -- Terminal
-    progs.start_terminal(3)
+    -- progs.start_terminal(3)
 
     -- =========================================================================
     --  DAEMONS

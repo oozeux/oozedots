@@ -18,7 +18,7 @@
 // hypridle is compositor-agnostic, so it is kept, but its config is adapted
 // separately under modules/hypridle.conf.
 
-spawn-sh-at-startup "sleep 3 && setsid -f foot"
+//spawn-sh-at-startup "sleep 3 && setsid -f foot"
 spawn-at-startup "nm-applet"
 // spawn-at-startup "awww-daemon"
 spawn-sh-at-startup "systemctl --user start hyprpolkitagent 2>/dev/null"

@@ -1,16 +1,6 @@
 // ============================================================================
 // ANIMATIONS
 // ============================================================================
-//
-// Hyprland profile: "smooth"
-// Original intent: elegant sliding windows/workspaces with easeOutQuint.
-//
-// Niri does not use Hyprland's animation tree, bezier definitions, or
-// per-element "popin/slide" styles. It uses easing curves and spring
-// animations instead.
-//
-// The following keeps the same general feel: smooth, moderately quick,
-// without the more playful/snappy profiles from the original config.
 
 animations {
     workspace-switch {

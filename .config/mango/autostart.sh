@@ -22,7 +22,7 @@ systemctl --user try-restart xdg-desktop-portal-wlr xdg-desktop-portal 2>/dev/nu
 # ─────────────────────────────────────────────
 
 # Terminal al iniciar (tras 3s, igual que programs.start_terminal(3))
-( sleep 3 && setsid -f foot ) &
+# ( sleep 3 && setsid -f foot ) &
 
 # ─────────────────────────────────────────────
 # Daemons

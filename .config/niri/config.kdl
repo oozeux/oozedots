@@ -24,6 +24,7 @@ include "modules/binds.kdl"
 include "autogen/theme.kdl"
 include "autogen/animprofile.kdl"
 include "autogen/layout.kdl"
+
 include "autogen/hide.kdl"
 
 include "./colors.kdl"

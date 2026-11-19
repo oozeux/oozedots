@@ -46,7 +46,7 @@ chmod +x install-oozedots.sh
 
 En NixOS usa `nix-shell -p git` en lugar del primer comando.
 
-* Ejecútalo como usuario normal, nunca con `sudo`. Usa `-y` para aceptar todas las respuestas sugeridas.
+* Se abre un menú con letras grandes: elige **Instalación rápida** con las flechas y Enter, o **Personalizada** para decidir cada paso. Ejecútalo como usuario normal, nunca con `sudo`; `-y` acepta todas las respuestas sugeridas sin menú; `--dry-run` solo muestra el plan, sin cambiar nada.
 * Si dudas en una pregunta, ve a [Instalador](DotDocs/Instalador.md).
 * Al terminar, cierra sesión y elige **Hyprland**.
 * `SUPER+I` muestra los atajos; `SUPER+L` elige monitor; `SUPER+G` el idioma.
@@ -62,7 +62,7 @@ cd ~/dotfiles
 ./update-oozedots.sh
 ```
 
-`./update-oozedots.sh --check` solo informa si hay novedades. Opciones y actualización manual: [Actualización avanzada](DotDocs/Actualizacion-avanzada.md).
+`./update-oozedots.sh` abre un menú; `./update-oozedots.sh --check` solo informa si hay novedades. Opciones y actualización manual: [Actualización avanzada](DotDocs/Actualizacion-avanzada.md).
 
 ---
 
@@ -93,7 +93,7 @@ Primer paso: ejecutar el programa desde una terminal y leer el error.
 
 | Problema | Solución |
 | --- | --- |
-| `Could not find .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
+| `No se encontró .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
 | Se niega a ejecutarse | Úsalo como usuario normal, sin `sudo`. |
 | `Permission denied` | `chmod +x install-oozedots.sh` |
 | No aparece nada tras iniciar sesión | `quickshell -c OozeShell` en una terminal y lee los errores. |

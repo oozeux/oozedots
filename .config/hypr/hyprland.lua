@@ -32,6 +32,7 @@ require("modules.input.input")
 require("modules.input.keybinds")
 -- Overrides y binds nuevos de OozeShell (Ajustes → Keybinds).
 pcall(require, "modules.input.autogen.binds")
+pcall(require, "modules.input.autogen.audio")
 
 -- Infinite Canvas (whiteboard); binds propios en modules/canvas/.
 pcall(require, "modules.canvas.canvas")

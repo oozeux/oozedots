@@ -18,7 +18,7 @@ ENVLUA="$HOME/.config/hypr/modules/system/env.lua"
 AUTOGEN_REL=".config/hypr/modules/appearance/autogen"
 TACHIDESK_CTL_SYS="/usr/local/bin/tachidesk"
 
-YES=false
+ASSUME_YES=false
 CHECK=false
 FORCE=false
 SYSTEM=false
@@ -49,14 +49,28 @@ CUR_OW_ZIP=""
 INSTALLED_OW_ZIP=""
 QT_RECORDED=""
 QT_NOW=""
+ARGS_GIVEN=false
 FAILED=()
 FOREIGN_LINKS=()
 BASE=()
 
-# ── UI ──
+# ── Interfaz ──
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+  *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
+  *) export LC_ALL=C.UTF-8 ;;
+esac
 UI_COLOR=false
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]; then
+UI_TTY=false
+UI_256=false
+UI_NCOL="$(tput colors 2>/dev/null || echo 0)"
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "$UI_NCOL" -ge 8 ]; then
   UI_COLOR=true
+fi
+if $UI_COLOR && [ "$UI_NCOL" -ge 256 ]; then
+  UI_256=true
+fi
+if [ -t 0 ] && [ -t 1 ]; then
+  UI_TTY=true
 fi
 
 if $UI_COLOR; then
@@ -68,8 +82,12 @@ if $UI_COLOR; then
   C_YELLOW=$'\033[33m'
   C_BLUE=$'\033[34m'
   C_CYAN=$'\033[36m'
+  C_BG_GREEN=$'\033[42;30m'
+  C_BG_RED=$'\033[41;97m'
+  C_BG_CYAN=$'\033[46;30m'
 else
   C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_BLUE="" C_CYAN=""
+  C_BG_GREEN="" C_BG_RED="" C_BG_CYAN=""
 fi
 
 UI_WIDTH="$(tput cols 2>/dev/null || echo 70)"
@@ -77,6 +95,53 @@ if [ "$UI_WIDTH" -gt 76 ]; then UI_WIDTH=76; fi
 if [ "$UI_WIDTH" -lt 50 ]; then UI_WIDTH=50; fi
 
 UI_STEP=0
+UI_TOTAL=0
+UI_PHASE=0
+UI_PHASE_TOTAL=0
+UI_KEY=""
+
+declare -A UI_FONT=(
+  ["A"]=".#./#.#/###/#.#/#.#"
+  ["B"]="##./#.#/##./#.#/##."
+  ["C"]=".##/#../#../#../.##"
+  ["D"]="##./#.#/#.#/#.#/##."
+  ["E"]="###/#../##./#../###"
+  ["F"]="###/#../##./#../#.."
+  ["G"]=".##/#../#.#/#.#/.##"
+  ["H"]="#.#/#.#/###/#.#/#.#"
+  ["I"]="###/.#./.#./.#./###"
+  ["J"]="..#/..#/..#/#.#/.#."
+  ["K"]="#.#/#.#/##./#.#/#.#"
+  ["L"]="#../#../#../#../###"
+  ["M"]="#.#/###/###/#.#/#.#"
+  ["N"]="##./#.#/#.#/#.#/#.#"
+  ["O"]="###/#.#/#.#/#.#/###"
+  ["P"]="##./#.#/##./#../#.."
+  ["Q"]="###/#.#/#.#/###/..#"
+  ["R"]="##./#.#/##./#.#/#.#"
+  ["S"]=".##/#../.#./..#/##."
+  ["T"]="###/.#./.#./.#./.#."
+  ["U"]="#.#/#.#/#.#/#.#/###"
+  ["V"]="#.#/#.#/#.#/#.#/.#."
+  ["W"]="#.#/#.#/###/###/#.#"
+  ["X"]="#.#/#.#/.#./#.#/#.#"
+  ["Y"]="#.#/#.#/.#./.#./.#."
+  ["Z"]="###/..#/.#./#../###"
+  ["0"]="###/#.#/#.#/#.#/###"
+  ["1"]=".#./##./.#./.#./###"
+  ["2"]="##./..#/.#./#../###"
+  ["3"]="##./..#/.#./..#/##."
+  ["4"]="#.#/#.#/###/..#/..#"
+  ["5"]="###/#../##./..#/##."
+  ["6"]=".##/#../###/#.#/###"
+  ["7"]="###/..#/.#./.#./.#."
+  ["8"]="###/#.#/###/#.#/###"
+  ["9"]="###/#.#/###/..#/##."
+  ["-"]=".../.../###/.../..."
+  ["."]=".../.../.../.../.#."
+  ["!"]=".#./.#./.#./.../.#."
+  [" "]=".../.../.../.../..."
+)
 
 ui_repeat() {
   local i out=""
@@ -84,31 +149,122 @@ ui_repeat() {
   printf '%s' "$out"
 }
 
-ui_banner_row() {
-  local text="$1" style="$2" inner=$((UI_WIDTH - 2)) left right
-  left=$(((inner - ${#text}) / 2))
-  if [ "$left" -lt 0 ]; then left=0; fi
-  right=$((inner - ${#text} - left))
-  if [ "$right" -lt 0 ]; then right=0; fi
-  printf '%s│%s%*s%s%s%s%*s%s│%s\n' \
-    "$C_CYAN" "$C_RESET" "$left" "" "$style" "$text" "$C_RESET" "$right" "" "$C_CYAN" "$C_RESET"
+ui_ascii() {
+  local t="$1" pair
+  for pair in á:a é:e í:i ó:o ú:u ü:u ñ:n Á:A É:E Í:I Ó:O Ú:U Ü:U Ñ:N; do
+    t="${t//${pair%%:*}/${pair##*:}}"
+  done
+  printf '%s' "$t"
 }
 
-ui_banner() {
-  local inner=$((UI_WIDTH - 2))
-  printf '\n%s╭%s╮%s\n' "$C_CYAN" "$(ui_repeat '─' "$inner")" "$C_RESET"
-  ui_banner_row "$1" "$C_BOLD"
-  if [ -n "${2:-}" ]; then ui_banner_row "$2" "$C_DIM"; fi
-  printf '%s╰%s╯%s\n' "$C_CYAN" "$(ui_repeat '─' "$inner")" "$C_RESET"
+ui_center() {
+  local text="$1" style="${2:-}" left
+  left=$(((UI_WIDTH - ${#text}) / 2))
+  if [ "$left" -lt 0 ]; then left=0; fi
+  printf '%*s%s%s%s\n' "$left" "" "$style" "$text" "$C_RESET"
+}
+
+ui_pad_center() {
+  local text="$1" width="$2" left right
+  left=$(((width - ${#text}) / 2))
+  if [ "$left" -lt 0 ]; then left=0; fi
+  right=$((width - ${#text} - left))
+  if [ "$right" -lt 0 ]; then right=0; fi
+  printf '%*s%s%*s' "$left" "" "$text" "$right" ""
+}
+
+ui_rule() {
+  printf '\n%s%s%s\n' "$C_DIM" "$(ui_repeat '─' "$UI_WIDTH")" "$C_RESET"
+}
+
+ui_big() {
+  local text scale="${2:-1}" tone="${3:-cyan}" n i r c ch g px width left line row paint
+  local block space gap
+  local colors=() rows=() fallback="$C_CYAN"
+  text="$(ui_ascii "$1")"
+  text="${text^^}"
+  n=${#text}
+  width=$((n * 4 * scale - scale))
+  if [ "$width" -gt "$UI_WIDTH" ] && [ "$scale" -gt 1 ]; then
+    scale=1
+    width=$((n * 4 - 1))
+  fi
+  if [ "$width" -gt "$UI_WIDTH" ]; then
+    printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_RESET"
+    return 0
+  fi
+  case "$tone" in
+    green) colors=(82 46 40 34 28); fallback="$C_GREEN" ;;
+    red) colors=(210 203 202 196 160); fallback="$C_RED" ;;
+    yellow) colors=(226 220 214 208 202); fallback="$C_YELLOW" ;;
+    *) colors=(87 51 45 39 33) ;;
+  esac
+  block="$(ui_repeat '█' "$scale")"
+  space="$(ui_repeat ' ' "$scale")"
+  gap="$space"
+  left=$(((UI_WIDTH - width) / 2))
+  printf '\n'
+  for ((r = 0; r < 5; r++)); do
+    line=""
+    for ((i = 0; i < n; i++)); do
+      ch="${text:i:1}"
+      g="${UI_FONT[$ch]:-.../.../.../.../...}"
+      IFS=/ read -ra rows <<< "$g"
+      row="${rows[r]}"
+      for ((c = 0; c < 3; c++)); do
+        px="${row:c:1}"
+        if [ "$px" = "#" ]; then line+="$block"; else line+="$space"; fi
+      done
+      line+="$gap"
+    done
+    if $UI_256; then
+      paint=$'\033[38;5;'"${colors[r]}"'m'
+    else
+      paint="$fallback"
+    fi
+    printf '%*s%s%s%s\n' "$left" "" "$paint" "$line" "$C_RESET"
+  done
+}
+
+ui_hero() {
+  ui_big "$1" 2 "${3:-cyan}"
+  printf '\n'
+  ui_center "$2" "$C_DIM"
+  printf '\n'
+}
+
+ui_bar() {
+  local cur="$1" tot="$2" width=24 filled
+  if [ "$tot" -le 0 ]; then return 0; fi
+  filled=$((cur * width / tot))
+  if [ "$filled" -gt "$width" ]; then filled="$width"; fi
+  printf '%s%s%s%s%s %s%d%%%s' "$C_GREEN" "$(ui_repeat '█' "$filled")" "$C_DIM" \
+    "$(ui_repeat '░' $((width - filled)))" "$C_RESET" "$C_BOLD" $((cur * 100 / tot)) "$C_RESET"
 }
 
 ui_phase() {
-  printf '\n%s%s══ %s %s%s\n' "$C_BOLD" "$C_BLUE" "$1" "$(ui_repeat '═' $((UI_WIDTH - ${#1} - 4)))" "$C_RESET"
+  local big="${2:-$1}"
+  ui_rule
+  ui_big "$big" 1 cyan
+  if [ "$UI_PHASE_TOTAL" -gt 0 ]; then
+    UI_PHASE=$((UI_PHASE + 1))
+    printf '\n  %sFase %s de %s%s   %s\n' "$C_BOLD" "$UI_PHASE" "$UI_PHASE_TOTAL" "$C_RESET" \
+      "$(ui_bar "$UI_PHASE" "$UI_PHASE_TOTAL")"
+  fi
+  printf '\n'
 }
 
 ui_step() {
   UI_STEP=$((UI_STEP + 1))
-  printf '\n%s%s▶ Step %s · %s%s\n' "$C_BOLD" "$C_CYAN" "$UI_STEP" "$1" "$C_RESET"
+  printf '\n%s%s▶ PASO %s de %s · %s%s\n' "$C_BOLD" "$C_CYAN" "$UI_STEP" "$UI_TOTAL" "$1" "$C_RESET"
+  printf '  %s\n' "$(ui_bar "$UI_STEP" "$UI_TOTAL")"
+}
+
+ui_intro() {
+  local line
+  for line in "$@"; do
+    printf '  %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
+  done
 }
 
 ui_task() { printf '  %s•%s %s\n' "$C_BLUE" "$C_RESET" "$1"; }
@@ -118,73 +274,296 @@ ui_err() { printf '  %s✗%s %s\n' "$C_RED" "$C_RESET" "$1"; }
 ui_info() { printf '  %si%s %s%s%s\n' "$C_BLUE" "$C_RESET" "$C_DIM" "$1" "$C_RESET"; }
 ui_more() { printf '      %s\n' "$1"; }
 
-# ── Helpers ──
+ui_yn() {
+  if "$1"; then printf 'Sí'; else printf 'No'; fi
+}
+
+ui_row() {
+  local label="$1" value="$2" dots style
+  dots=$((34 - ${#label}))
+  if [ "$dots" -lt 3 ]; then dots=3; fi
+  case "$value" in
+    "Sí") style="$C_GREEN$C_BOLD" ;;
+    "No") style="$C_DIM" ;;
+    *) style="$C_CYAN$C_BOLD" ;;
+  esac
+  printf '    %s%s%s %s%s%s %s%s%s\n' "$C_BOLD" "$label" "$C_RESET" "$C_DIM" \
+    "$(ui_repeat '·' $((dots - 1)))" "$C_RESET" "$style" "$value" "$C_RESET"
+}
+
+ui_cursor_hide() {
+  if $UI_TTY; then printf '\033[?25l'; fi
+}
+
+ui_cursor_show() {
+  if $UI_TTY; then printf '\033[?25h'; fi
+}
+
+ui_key() {
+  local k rest=""
+  if ! IFS= read -rsn1 k; then
+    UI_KEY="eof"
+    return 0
+  fi
+  case "$k" in
+    $'\e')
+      IFS= read -rsn2 -t 0.05 rest || true
+      case "$rest" in
+        '[A') UI_KEY="up" ;;
+        '[B') UI_KEY="down" ;;
+        '[C') UI_KEY="right" ;;
+        '[D') UI_KEY="left" ;;
+        *) UI_KEY="esc" ;;
+      esac
+      ;;
+    "") UI_KEY="enter" ;;
+    $'\t') UI_KEY="tab" ;;
+    *) UI_KEY="$k" ;;
+  esac
+}
+
+ui_auto() {
+  [ "${ASSUME_YES:-false}" = true ] || [ "${QUICK:-false}" = true ]
+}
+
+ui_question() {
+  local title="$1" line
+  shift
+  printf '\n  %s?%s %s%s%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD" "$title" "$C_RESET"
+  for line in "$@"; do
+    printf '    %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
+  done
+}
+
+ui_button_line() {
+  local row="$1" active="$2" label="$3" bg="$4" text
+  case "$row" in
+    0) text='╭──────────────╮' ;;
+    1)
+      if [ "$active" = true ]; then label="▶ $label ◀"; else label="  $label  "; fi
+      text="│$(ui_pad_center "$label" 14)│"
+      ;;
+    *) text='╰──────────────╯' ;;
+  esac
+  if [ "$active" = true ]; then
+    printf '%s%s%s' "$bg" "$C_BOLD" "$text"
+  else
+    printf '%s%s' "$C_DIM" "$text"
+  fi
+  printf '%s' "$C_RESET"
+}
+
+ui_buttons() {
+  local sel="$1" redraw="$2" final="$3" row yes_on=false no_on=false
+  if [ "$sel" -eq 0 ]; then yes_on=true; else no_on=true; fi
+  if [ "$redraw" = true ]; then printf '\033[4A'; fi
+  for row in 0 1 2; do
+    printf '\r\033[2K      %s    %s\n' \
+      "$(ui_button_line "$row" "$yes_on" "SÍ" "$C_BG_GREEN")" \
+      "$(ui_button_line "$row" "$no_on" "NO" "$C_BG_RED")"
+  done
+  if [ "$final" = true ]; then
+    if [ "$sel" -eq 0 ]; then
+      printf '\r\033[2K    %s✓ Elegiste: Sí%s\n' "$C_GREEN" "$C_RESET"
+    else
+      printf '\r\033[2K    %s✓ Elegiste: No%s\n' "$C_DIM" "$C_RESET"
+    fi
+  else
+    printf '\r\033[2K    %s←/→ elegir · Enter confirmar · S / N atajo%s\n' "$C_DIM" "$C_RESET"
+  fi
+}
+
+ask_yes_no() {
+  local title="$1" def="$2" sel=0 drawn=false reply hint
+  shift 2
+  ui_question "$title" "$@"
+  if ui_auto; then
+    printf '    %s› respuesta automática: %s%s\n' "$C_YELLOW" "$([ "$def" = y ] && echo Sí || echo No)" "$C_RESET"
+    if [ "$def" = "y" ]; then return 0; else return 1; fi
+  fi
+  if ! $UI_TTY; then
+    if [ "$def" = "y" ]; then hint="S/n"; else hint="s/N"; fi
+    while true; do
+      read -r -p "    ${C_YELLOW}›${C_RESET} [$hint] " reply || { echo; return 1; }
+      case "${reply,,}" in
+        "") if [ "$def" = "y" ]; then return 0; else return 1; fi ;;
+        s|si|sí|y|yes) return 0 ;;
+        n|no) return 1 ;;
+        *) ui_warn "Responde s (sí) o n (no)." ;;
+      esac
+    done
+  fi
+  if [ "$def" != "y" ]; then sel=1; fi
+  ui_cursor_hide
+  while true; do
+    ui_buttons "$sel" "$drawn" false
+    drawn=true
+    ui_key
+    case "$UI_KEY" in
+      left|up) sel=0 ;;
+      right|down) sel=1 ;;
+      tab) sel=$((1 - sel)) ;;
+      s|S|y|Y) sel=0; break ;;
+      n|N) sel=1; break ;;
+      enter) break ;;
+      eof) sel=1; break ;;
+    esac
+  done
+  ui_buttons "$sel" true true
+  ui_cursor_show
+  if [ "$sel" -eq 0 ]; then return 0; else return 1; fi
+}
+
+ui_menu_draw() {
+  local sel="$1" redraw="$2" final="$3" count="$4" i label inner pad
+  shift 4
+  local options=("$@")
+  inner=$((UI_WIDTH - 8))
+  if [ "$redraw" = true ]; then printf '\033[%dA' $((count + 1)); fi
+  for ((i = 0; i < count; i++)); do
+    label="${options[$i]}"
+    pad=$((inner - ${#label}))
+    if [ "$pad" -lt 0 ]; then pad=0; fi
+    if [ "$i" -eq "$sel" ]; then
+      printf '\r\033[2K    %s%s ▶ %d  %s%*s%s\n' "$C_BG_CYAN" "$C_BOLD" $((i + 1)) "$label" "$pad" "" "$C_RESET"
+    else
+      printf '\r\033[2K      %s%d%s  %s\n' "$C_DIM" $((i + 1)) "$C_RESET" "$label"
+    fi
+  done
+  if [ "$final" = true ]; then
+    printf '\r\033[2K    %s✓ Elegiste: %s%s\n' "$C_GREEN" "${options[$sel]}" "$C_RESET"
+  else
+    printf '\r\033[2K    %s↑/↓ moverte · Enter elegir · 1-%d atajo%s\n' "$C_DIM" "$count" "$C_RESET"
+  fi
+}
+
+ask_choice() {
+  local var="$1" title="$2" def="$3" reply i marker sel drawn=false count
+  local help=() options=()
+  shift 3
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    help+=("$1")
+    shift
+  done
+  if [ "$#" -gt 0 ]; then shift; fi
+  options=("$@")
+  count=${#options[@]}
+  sel=$((def - 1))
+
+  ui_question "$title" "${help[@]}"
+
+  if ui_auto; then
+    printf '    %s› respuesta automática: %s%s\n' "$C_YELLOW" "${options[$sel]}" "$C_RESET"
+    printf -v "$var" '%s' "${options[$sel]}"
+    return 0
+  fi
+  if ! $UI_TTY; then
+    for ((i = 0; i < count; i++)); do
+      marker=""
+      if [ "$i" -eq "$sel" ]; then marker=" ${C_DIM}(sugerida)${C_RESET}"; fi
+      printf '    %s%d)%s %s%s\n' "$C_YELLOW" $((i + 1)) "$C_RESET" "${options[$i]}" "$marker"
+    done
+    while true; do
+      read -r -p "    ${C_YELLOW}›${C_RESET} Número [$def]: " reply || { echo; reply=""; }
+      reply="${reply:-$def}"
+      if [[ "$reply" =~ ^[0-9]+$ ]] && [ "$reply" -ge 1 ] && [ "$reply" -le "$count" ]; then
+        printf -v "$var" '%s' "${options[$((reply - 1))]}"
+        return 0
+      fi
+      ui_warn "Escribe un número entre 1 y $count."
+    done
+  fi
+  ui_cursor_hide
+  while true; do
+    ui_menu_draw "$sel" "$drawn" false "$count" "${options[@]}"
+    drawn=true
+    ui_key
+    case "$UI_KEY" in
+      up) sel=$(((sel + count - 1) % count)) ;;
+      down|tab) sel=$(((sel + 1) % count)) ;;
+      enter) break ;;
+      eof) break ;;
+      [1-9])
+        if [ "$UI_KEY" -le "$count" ]; then sel=$((UI_KEY - 1)); break; fi
+        ;;
+    esac
+  done
+  ui_menu_draw "$sel" true true "$count" "${options[@]}"
+  ui_cursor_show
+  printf -v "$var" '%s' "${options[$sel]}"
+}
+
+# ── Argumentos ──
 usage() {
   cat << 'EOF'
-Usage: update-oozedots.sh [options]
+Uso: update-oozedots.sh [opciones]
 
-  --check     Only report whether an update is available
-  --system    Also run a full system update (Arch)
-  --force     Redo extraction, native build and link checks even without changes
-  --replace   Back up and replace real files that block a link (no questions)
-  --keep      Keep real files that block a link (no questions)
-  -y, --yes   Never ask; use the safe default for every question
-  -h, --help  Show this help
+  Sin opciones, en una terminal, se abre un menú para elegir qué hacer.
+
+  --check     Solo informa si hay una actualización disponible
+  --system    También hace una actualización completa del sistema (Arch)
+  --force     Repite la descompresión, la compilación nativa y la revisión de enlaces
+              aunque no haya cambios
+  --replace   Respalda y reemplaza los archivos reales que bloquean un enlace (sin preguntar)
+  --keep      Conserva los archivos reales que bloquean un enlace (sin preguntar)
+  -y, --yes   No pregunta; usa la respuesta segura en cada pregunta
+  -h, --help  Muestra esta ayuda
 EOF
 }
 
 parse_args() {
   while [ "$#" -gt 0 ]; do
+    ARGS_GIVEN=true
     case "$1" in
       --check) CHECK=true ;;
       --system) SYSTEM=true ;;
       --force) FORCE=true ;;
       --replace) CONFLICT_POLICY="backup" ;;
       --keep) CONFLICT_POLICY="skip" ;;
-      -y|--yes) YES=true ;;
+      -y|--yes) ASSUME_YES=true ;;
       -h|--help) usage; exit 0 ;;
-      *) ui_err "Unknown option: $1"; usage; exit 1 ;;
+      *) ui_err "Opción desconocida: $1"; usage; exit 1 ;;
     esac
     shift
   done
 }
 
-ask_yes_no() {
-  local title="$1" def="$2" hint reply line
-  shift 2
-  printf '\n  %s?%s %s%s%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD" "$title" "$C_RESET"
-  for line in "$@"; do
-    printf '    %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
-  done
-  if [ "$def" = "y" ]; then hint="Y/n"; else hint="y/N"; fi
-  if $YES; then
-    printf '    %s› auto-answer: %s%s\n' "$C_YELLOW" "$def" "$C_RESET"
-    if [ "$def" = "y" ]; then return 0; else return 1; fi
+quick_arch() {
+  if [ -f /etc/arch-release ] && command -v pacman >/dev/null 2>&1; then
+    IS_ARCH=true
   fi
-  while true; do
-    read -r -p "    ${C_YELLOW}›${C_RESET} [$hint] " reply || { echo; return 1; }
-    case "${reply,,}" in
-      "") if [ "$def" = "y" ]; then return 0; else return 1; fi ;;
-      y|yes) return 0 ;;
-      n|no) return 1 ;;
-      *) ui_warn "Please answer y or n." ;;
-    esac
-  done
 }
 
+show_menu() {
+  local choice options=()
+  options=("Actualizar ahora (recomendado)" "Solo buscar novedades (no cambia nada)")
+  if $IS_ARCH; then options+=("Actualizar y también todo el sistema"); fi
+  options+=("Forzar: repetir descompresión y compilaciones" "Salir")
+  ask_choice choice "¿Qué quieres hacer?" 1 \
+    "Muévete con las flechas y pulsa Enter." \
+    -- "${options[@]}"
+  case "$choice" in
+    "Solo buscar"*) CHECK=true ;;
+    "Actualizar y también"*) SYSTEM=true ;;
+    "Forzar"*) FORCE=true ;;
+    "Salir") ui_info "Cancelado. No se cambió nada."; exit 0 ;;
+  esac
+}
+
+# ── Utilidades ──
 resolve_conflict() {
   case "$CONFLICT_POLICY" in
     backup) return 0 ;;
     skip) return 1 ;;
-    *) ask_yes_no "Replace it with the dotfiles version?" n \
-         "The current one is moved to ${1}.bak-${STAMP}, nothing is deleted." ;;
+    *) ask_yes_no "¿Reemplazarlo por la versión de los dotfiles?" n \
+         "El actual se mueve a ${1}.bak-${STAMP}; no se borra nada." ;;
   esac
 }
 
 sudo_keepalive_start() {
   if $SUDO_READY; then return 0; fi
   if ! sudo -v; then
-    ui_err "sudo authentication failed."
+    ui_err "Falló la autenticación de sudo."
     exit 1
   fi
   ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
@@ -195,16 +574,18 @@ sudo_keepalive_start() {
 on_exit() {
   local rc=$?
   if [ -n "$SUDO_PID" ]; then kill "$SUDO_PID" 2>/dev/null || true; fi
+  ui_cursor_show
   if [ "$rc" -ne 0 ]; then
     if $STASHED; then
-      ui_warn "Stopped early. Your local changes are in the stash: git -C ~/dotfiles stash pop"
+      ui_warn "Se detuvo antes de terminar. Tus cambios locales están en el stash: git -C ~/dotfiles stash pop"
     fi
     if [ -n "$AUTOGEN_BAK" ] && [ -d "$AUTOGEN_BAK" ]; then
-      ui_warn "Stopped early. Your generated appearance files are saved in: $AUTOGEN_BAK"
+      ui_warn "Se detuvo antes de terminar. Tus archivos de apariencia generados están en: $AUTOGEN_BAK"
     fi
   fi
 }
 trap on_exit EXIT
+trap 'exit 130' INT
 
 state_get() {
   if [ ! -f "$STATE_FILE" ]; then return 0; fi
@@ -269,6 +650,7 @@ oozewalls_zip_changed() {
   oozewalls_installed && [ -n "$CUR_OW_ZIP" ] && [ "$CUR_OW_ZIP" != "$INSTALLED_OW_ZIP" ]
 }
 
+# ── Descompresión de los zips ──
 unzip_to() {
   local zip="$1" dest="$2"
   if command -v unzip >/dev/null 2>&1; then
@@ -302,55 +684,54 @@ extract_oozewalls() {
   oozewalls_root >/dev/null
 }
 
-# ── Pre-checks ──
+# ── Comprobaciones previas ──
 pre_checks() {
   local gitdir
 
   if [ "$(id -u)" -eq 0 ]; then
-    ui_err "Do not run this updater as root. Run it as your normal user."
+    ui_err "No ejecutes este actualizador como root. Úsalo con tu usuario normal."
     exit 1
   fi
   if [ ! -d "$DOTFILES" ]; then
-    ui_err "Dotfiles directory not found: $DOTFILES"
+    ui_err "No se encontró la carpeta de los dotfiles: $DOTFILES"
     exit 1
   fi
   if ! git -C "$DOTFILES" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    ui_err "$DOTFILES is not a git repository."
+    ui_err "$DOTFILES no es un repositorio git."
     exit 1
   fi
   if [ ! -L "$HOME/.config/hypr" ] || [ "$(readlink "$HOME/.config/hypr")" != "$DOTFILES/.config/hypr" ]; then
-    ui_err "No existing install detected (~/.config/hypr is not linked to the dotfiles)."
-    ui_more "Run install-oozedots.sh first."
+    ui_err "No hay una instalación existente (~/.config/hypr no está enlazado a los dotfiles)."
+    ui_more "Ejecuta primero install-oozedots.sh."
     exit 1
   fi
   if [ ! -f "$INSTALLER" ]; then
-    ui_err "Could not find $INSTALLER"
+    ui_err "No se encontró $INSTALLER"
     exit 1
   fi
 
   gitdir="$(git -C "$DOTFILES" rev-parse --absolute-git-dir)"
   if [ -e "$gitdir/MERGE_HEAD" ] || [ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ]; then
-    ui_err "A merge or rebase is in progress in $DOTFILES. Finish or abort it first."
+    ui_err "Hay un merge o rebase en curso en $DOTFILES. Termínalo o abórtalo primero."
     exit 1
   fi
   if ! UPSTREAM="$(git -C "$DOTFILES" rev-parse --abbrev-ref '@{u}' 2>/dev/null)"; then
-    ui_err "The current branch has no upstream."
-    ui_more "Fix it with: git -C ~/dotfiles branch --set-upstream-to=origin/main"
+    ui_err "La rama actual no tiene upstream."
+    ui_more "Defínelo con: git -C ~/dotfiles branch --set-upstream-to=origin/main"
     exit 1
   fi
-  ui_ok "Existing install found: $DOTFILES (tracking $UPSTREAM)"
+  ui_ok "Instalación encontrada: $DOTFILES (sigue a $UPSTREAM)"
 }
 
 detect_distro() {
   local h
-  if [ -f /etc/arch-release ] && command -v pacman >/dev/null 2>&1; then
-    IS_ARCH=true
+  if $IS_ARCH; then
     for h in paru yay; do
       if command -v "$h" >/dev/null 2>&1; then AUR_HELPER="$h"; break; fi
     done
-    ui_ok "Arch Linux detected (AUR helper: ${AUR_HELPER:-none})"
+    ui_ok "Arch Linux detectado (ayudante del AUR: ${AUR_HELPER:-ninguno})"
   else
-    ui_ok "Non-Arch system: packages are managed outside this updater"
+    ui_ok "Sistema que no es Arch: los paquetes se gestionan fuera de este actualizador"
   fi
 }
 
@@ -378,23 +759,23 @@ snapshot_state() {
   QT_NOW="$(qt_version)"
 }
 
-# ── Repository ──
+# ── Repositorio ──
 fetch_remote() {
-  ui_task "Checking $UPSTREAM"
+  ui_task "Consultando $UPSTREAM"
   if ! git -C "$DOTFILES" fetch --quiet; then
-    ui_err "Could not reach the remote. Check your connection."
+    ui_err "No se pudo conectar con el remoto. Revisa tu conexión."
     exit 1
   fi
   read -r AHEAD BEHIND < <(git -C "$DOTFILES" rev-list --left-right --count "HEAD...@{u}")
   if [ "$BEHIND" -gt 0 ]; then
-    ui_info "$BEHIND new commit(s) available:"
+    ui_info "$BEHIND commit(s) nuevos disponibles:"
     git -C "$DOTFILES" log --oneline --no-decorate -n 10 "HEAD..@{u}" | sed 's/^/      /'
-    if [ "$BEHIND" -gt 10 ]; then ui_more "... and $((BEHIND - 10)) more"; fi
+    if [ "$BEHIND" -gt 10 ]; then ui_more "... y $((BEHIND - 10)) más"; fi
   else
-    ui_ok "No new commits on $UPSTREAM"
+    ui_ok "No hay commits nuevos en $UPSTREAM"
   fi
   if [ "$AHEAD" -gt 0 ]; then
-    ui_info "You have $AHEAD local commit(s) not pushed."
+    ui_info "Tienes $AHEAD commit(s) locales sin subir."
   fi
 }
 
@@ -437,20 +818,20 @@ stash_local() {
   if [ -n "$(git -C "$DOTFILES" status --porcelain --untracked-files=no)" ]; then
     git -C "$DOTFILES" stash push --quiet -m "oozedots-update-${STAMP}"
     STASHED=true
-    ui_ok "Local changes set aside (stash)"
+    ui_ok "Tus cambios locales se apartaron (stash)"
   fi
 }
 
 unstash_local() {
   if ! $STASHED; then return 0; fi
   if git -C "$DOTFILES" stash pop --quiet; then
-    ui_ok "Local changes re-applied"
+    ui_ok "Tus cambios locales se volvieron a aplicar"
   else
     git -C "$DOTFILES" reset --hard --quiet HEAD
     STASH_KEPT=true
-    ui_warn "Your local changes conflict with the update."
-    ui_more "The repository is clean on the new version; nothing was lost, your changes"
-    ui_more "are kept in the stash. Review and re-apply them by hand:"
+    ui_warn "Tus cambios locales chocan con la actualización."
+    ui_more "El repositorio quedó limpio en la versión nueva; no se perdió nada, tus cambios"
+    ui_more "siguen en el stash. Revísalos y vuelve a aplicarlos a mano:"
     ui_more "  git -C ~/dotfiles stash show -p"
     ui_more "  git -C ~/dotfiles stash pop"
   fi
@@ -461,24 +842,24 @@ pull_upstream() {
   if [ "$BEHIND" -eq 0 ]; then return 0; fi
   if [ "$AHEAD" -eq 0 ]; then
     if git -C "$DOTFILES" merge --ff-only --quiet '@{u}'; then
-      ui_ok "Fast-forwarded to $UPSTREAM"
+      ui_ok "Avance rápido hasta $UPSTREAM"
       return 0
     fi
-    ui_err "Fast-forward failed."
+    ui_err "Falló el avance rápido."
     return 1
   fi
-  ui_warn "Your branch diverged from $UPSTREAM ($AHEAD local, $BEHIND remote)."
-  if ask_yes_no "Rebase your local commits on top of the remote ones?" n \
-    "If the rebase has conflicts it is aborted and nothing changes."; then
+  ui_warn "Tu rama se separó de $UPSTREAM ($AHEAD locales, $BEHIND remotos)."
+  if ask_yes_no "¿Hacer rebase de tus commits locales sobre los remotos?" n \
+    "Si el rebase tiene conflictos se aborta y no cambia nada."; then
     if git -C "$DOTFILES" rebase --quiet '@{u}'; then
-      ui_ok "Rebased onto $UPSTREAM"
+      ui_ok "Rebase hecho sobre $UPSTREAM"
       return 0
     fi
     git -C "$DOTFILES" rebase --abort || true
-    ui_err "The rebase had conflicts and was aborted. Nothing was changed."
+    ui_err "El rebase tuvo conflictos y se abortó. No se cambió nada."
     return 1
   fi
-  ui_more "Skipped. Resolve it by hand: git -C ~/dotfiles pull --rebase"
+  ui_more "Omitido. Resuélvelo a mano: git -C ~/dotfiles pull --rebase"
   return 1
 }
 
@@ -514,7 +895,7 @@ install_pkgs() {
   if [ "${#repo[@]}" -gt 0 ]; then
     sudo_keepalive_start
     if ! sudo pacman -S --needed --noconfirm "${repo[@]}"; then
-      ui_warn "Batch failed; retrying one by one..."
+      ui_warn "Falló el lote; reintentando uno por uno..."
       for p in "${repo[@]}"; do
         sudo pacman -S --needed --noconfirm "$p" || FAILED+=("$p")
       done
@@ -523,11 +904,11 @@ install_pkgs() {
 
   if [ "${#aur[@]}" -gt 0 ]; then
     if [ -z "$AUR_HELPER" ]; then
-      for p in "${aur[@]}"; do FAILED+=("$p (AUR, no helper)"); done
-    elif $YES; then
-      for p in "${aur[@]}"; do FAILED+=("$p (AUR, not built with --yes)"); done
+      for p in "${aur[@]}"; do FAILED+=("$p (AUR, sin ayudante)"); done
+    elif $ASSUME_YES; then
+      for p in "${aur[@]}"; do FAILED+=("$p (AUR, no se compila con --yes)"); done
     elif ! "$AUR_HELPER" -S --needed "${aur[@]}"; then
-      ui_warn "Batch failed; retrying one by one..."
+      ui_warn "Falló el lote; reintentando uno por uno..."
       for p in "${aur[@]}"; do
         "$AUR_HELPER" -S --needed "$p" || FAILED+=("$p")
       done
@@ -540,19 +921,19 @@ install_first() {
   for p in "$@"; do
     if pkg_installed "$p"; then return 0; fi
   done
-  if $YES && [ -z "$AUR_HELPER" ]; then
-    FAILED+=("$* (no variant could be installed)")
+  if $ASSUME_YES && [ -z "$AUR_HELPER" ]; then
+    FAILED+=("$* (no se pudo instalar ninguna variante)")
     return 0
   fi
   sudo_keepalive_start
   for p in "$@"; do
     if pacman -Si "$p" >/dev/null 2>&1; then
       if sudo pacman -S --needed --noconfirm "$p"; then return 0; fi
-    elif [ -n "$AUR_HELPER" ] && ! $YES && "$AUR_HELPER" -Si "$p" >/dev/null 2>&1; then
+    elif [ -n "$AUR_HELPER" ] && ! $ASSUME_YES && "$AUR_HELPER" -Si "$p" >/dev/null 2>&1; then
       if "$AUR_HELPER" -S --needed "$p"; then return 0; fi
     fi
   done
-  FAILED+=("$* (no variant could be installed)")
+  FAILED+=("$* (no se pudo instalar ninguna variante)")
 }
 
 check_hyprland() {
@@ -562,31 +943,31 @@ check_hyprland() {
   ver="${ver%%-*}"
   [ -n "$ver" ] || return 0
   if [ "$(printf '%s\n%s\n' "0.55.0" "$ver" | sort -V | head -n1)" != "0.55.0" ]; then
-    ui_warn "hyprland $ver is older than 0.55: the Lua config (hyprland.lua) needs 0.55 or newer."
+    ui_warn "hyprland $ver es anterior a la 0.55: la configuración Lua (hyprland.lua) necesita 0.55 o superior."
   fi
 }
 
 system_update() {
   if ! $IS_ARCH; then return 0; fi
   if ! $SYSTEM; then
-    if ! ask_yes_no "Run a full system update (sudo pacman -Syu)?" n \
-      "Arch does not support partial updates: update everything or nothing." \
-      "Recommended when the Qt or Hyprland versions are behind."; then
+    if ! ask_yes_no "¿Hacer una actualización completa del sistema (sudo pacman -Syu)?" n \
+      "Arch no admite actualizaciones parciales: se actualiza todo o nada." \
+      "Recomendado cuando las versiones de Qt o Hyprland están atrasadas."; then
       return 0
     fi
   fi
   sudo_keepalive_start
-  ui_task "Updating the system"
+  ui_task "Actualizando el sistema"
   if ! sudo pacman -Syu --noconfirm; then
-    FAILED+=("system update (pacman -Syu)")
+    FAILED+=("actualización del sistema (pacman -Syu)")
     return 0
   fi
   QT_NOW="$(qt_version)"
   if [ -z "$AUR_HELPER" ]; then return 0; fi
-  if $YES; then
-    ui_info "AUR packages were not updated (--yes). Run: $AUR_HELPER -Sua --devel"
+  if $ASSUME_YES; then
+    ui_info "No se actualizaron los paquetes del AUR (--yes). Ejecuta: $AUR_HELPER -Sua --devel"
   elif ! "$AUR_HELPER" -Sua --devel; then
-    FAILED+=("AUR update ($AUR_HELPER -Sua)")
+    FAILED+=("actualización del AUR ($AUR_HELPER -Sua)")
   fi
 }
 
@@ -601,11 +982,10 @@ check_variants() {
     if ! $found; then missing+=("$group"); fi
   done
   if [ "${#missing[@]}" -eq 0 ]; then return 0; fi
-  ui_info "Missing (any variant works): ${missing[*]}"
-  if ask_yes_no "Install them?" y \
-    "Release or -git, whichever is available, same as the installer."; then
+  ui_info "Faltan (sirve cualquier variante): ${missing[*]}"
+  if ask_yes_no "¿Instalarlos?" y \
+    "Versión estable o -git, la que haya, igual que en el instalador."; then
     for group in "${missing[@]}"; do
-      # shellcheck disable=SC2086
       install_first $group
     done
   fi
@@ -617,17 +997,17 @@ update_packages() {
 
   mapfile -t BASE < <(sed -n '/^  BASE=(/,/^  )/p' "$INSTALLER" | sed '1d;$d' | tr -s ' \t' '\n\n' | grep -v '^$')
   if [ "${#BASE[@]}" -eq 0 ]; then
-    ui_warn "Could not read the BASE list from install-oozedots.sh; package check skipped."
+    ui_warn "No se pudo leer la lista BASE de install-oozedots.sh; se omite la revisión de paquetes."
     return 0
   fi
   for p in "${BASE[@]}"; do
     if ! pkg_installed "$p"; then missing+=("$p"); fi
   done
   if [ "${#missing[@]}" -eq 0 ]; then
-    ui_ok "All base packages are installed"
+    ui_ok "Todos los paquetes base están instalados"
   else
-    ui_info "Missing base packages: ${missing[*]}"
-    if ask_yes_no "Install them?" y "Packages added to the installer since your last run."; then
+    ui_info "Faltan paquetes base: ${missing[*]}"
+    if ask_yes_no "¿Instalarlos?" y "Paquetes agregados al instalador desde tu última ejecución."; then
       install_pkgs "${missing[@]}"
     fi
   fi
@@ -644,7 +1024,7 @@ update_tachidesk_ctl() {
 case "$1" in
   start|stop|restart|enable|disable) systemctl --user "$1" tachidesk.service ;;
   status) systemctl --user status tachidesk.service --no-pager ;;
-  *) echo "Usage: tachidesk {start|stop|restart|status|enable|disable}"; exit 1 ;;
+  *) echo "Uso: tachidesk {start|stop|restart|status|enable|disable}"; exit 1 ;;
 esac
 EOF
   chmod +x "$tmp"
@@ -652,15 +1032,15 @@ EOF
     rm -f "$tmp"
     return 0
   fi
-  if ask_yes_no "Refresh the 'tachidesk' control command?" y \
-    "The installed copy differs from the one the installer writes." \
-    "The old one is saved as ${TACHIDESK_CTL_SYS}.bak-${STAMP}."; then
+  if ask_yes_no "¿Actualizar el comando de control 'tachidesk'?" y \
+    "La copia instalada difiere de la que escribe el instalador." \
+    "La antigua se guarda como ${TACHIDESK_CTL_SYS}.bak-${STAMP}."; then
     sudo_keepalive_start
     sudo cp -f "$TACHIDESK_CTL_SYS" "${TACHIDESK_CTL_SYS}.bak-${STAMP}" || true
     if sudo install -Dm755 "$tmp" "$TACHIDESK_CTL_SYS"; then
-      ui_ok "Updated: $TACHIDESK_CTL_SYS"
+      ui_ok "Actualizado: $TACHIDESK_CTL_SYS"
     else
-      FAILED+=("tachidesk control command")
+      FAILED+=("comando de control de tachidesk")
     fi
   fi
   rm -f "$tmp"
@@ -674,7 +1054,7 @@ extract_oozeshell() {
     install_pkgs unzip
   fi
   if ! command -v unzip >/dev/null 2>&1 && { $IS_ARCH || ! command -v nix-shell >/dev/null 2>&1; }; then
-    ui_err "'unzip' is missing. Install it and run again."
+    ui_err "Falta 'unzip'. Instálalo y vuelve a ejecutar."
     return 1
   fi
   mkdir -p "$QS_DIR"
@@ -684,49 +1064,49 @@ extract_oozeshell() {
     mv "$QS_DIR/OozeShell" "$backup"
   fi
 
-  if unzip_to "$zip" "$QS_DIR"; then ok=true; fi
+  if unzip_to "$zip" "$QS_DIR" && [ -f "$QS_DIR/OozeShell/shell.qml" ]; then ok=true; fi
 
   if ! $ok; then
     rm -rf "$QS_DIR/OozeShell"
     if [ -n "$backup" ]; then mv "$backup" "$QS_DIR/OozeShell"; fi
-    ui_err "Extraction failed; your previous OozeShell was put back."
+    ui_err "Falló la descompresión (o el zip no trae OozeShell/shell.qml); se restauró tu OozeShell anterior."
     return 1
   fi
   rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
   if [ -n "$backup" ]; then
-    ui_ok "Previous OozeShell moved to $backup"
+    ui_ok "OozeShell anterior guardado en $backup"
   fi
-  ui_ok "OozeShell extracted from $(basename "$zip")"
+  ui_ok "OozeShell descomprimido desde $(basename "$zip")"
 }
 
 update_oozeshell() {
   if [ ! -f "$ZIP_FILE" ]; then
-    ui_err "Could not find $ZIP_FILE"
-    FAILED+=("OozeShell.zip (not found)")
+    ui_err "No se encontró $ZIP_FILE"
+    FAILED+=("OozeShell.zip (no encontrado)")
     EXTRACT_FAILED=true
     return 0
   fi
   CUR_ZIP="$(file_hash "$ZIP_FILE")"
 
   if [ -n "$(git -C "$DOTFILES" ls-files ".config/quickshell/OozeShell" | head -n1)" ] && ! $FORCE; then
-    ui_info "OozeShell is tracked by git here: the pull already updated it, the zip is not extracted."
-    ui_more "Use --force to extract the zip over it."
+    ui_info "OozeShell está versionado en git aquí: el pull ya lo actualizó, no se descomprime el zip."
+    ui_more "Usa --force para descomprimir el zip encima."
     if changed_in ".config/quickshell/OozeShell/"; then SHELL_CHANGED=true; fi
     return 0
   fi
 
   if ! $FORCE && [ -d "$QS_DIR/OozeShell" ] && [ "$CUR_ZIP" = "$INSTALLED_ZIP" ]; then
-    ui_ok "OozeShell is already up to date"
+    ui_ok "OozeShell ya está al día"
     return 0
   fi
 
-  ui_task "Extracting the new OozeShell"
+  ui_task "Descomprimiendo el OozeShell nuevo"
   if extract_oozeshell "$ZIP_FILE"; then
     SHELL_CHANGED=true
     RESTART_NEEDED=true
   else
     EXTRACT_FAILED=true
-    FAILED+=("OozeShell (extraction)")
+    FAILED+=("OozeShell (descompresión)")
   fi
 }
 
@@ -737,15 +1117,15 @@ update_native() {
 
   if [ ! -d "$NATIVE_PREFIX/OozeShell/Native" ]; then return 0; fi
   if ! $FORCE && ! $SHELL_CHANGED && ! qt_changed; then
-    ui_ok "Native core is current"
+    ui_ok "El núcleo nativo está al día"
     return 0
   fi
   if [ ! -f "$script" ]; then
-    ui_info "This OozeShell build has no native module; skipping."
+    ui_info "Esta versión de OozeShell no trae módulo nativo; se omite."
     return 0
   fi
 
-  ui_task "Rebuilding the native core against your current Qt"
+  ui_task "Recompilando el núcleo nativo con tu Qt actual"
   rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
   if $IS_ARCH; then install_pkgs cmake pkgconf; fi
   if ! $IS_ARCH && command -v nix-shell >/dev/null 2>&1; then
@@ -753,32 +1133,32 @@ update_native() {
   elif command -v cmake >/dev/null 2>&1; then
     bash "$script" "$NATIVE_PREFIX" && ok=true
   else
-    ui_warn "cmake is missing."
+    ui_warn "Falta cmake."
   fi
 
   if $ok; then
     if [ -n "$QT_NOW" ]; then state_set qt "$QT_NOW"; fi
     git_exclude ".config/quickshell/OozeShell/native/AnimationController/build/"
     RESTART_NEEDED=true
-    ui_ok "Native core installed in $NATIVE_PREFIX/OozeShell/Native"
+    ui_ok "Núcleo nativo instalado en $NATIVE_PREFIX/OozeShell/Native"
   else
-    FAILED+=("native core (build)")
-    ui_warn "The native core did not build. OozeShell still works in pure QML."
+    FAILED+=("núcleo nativo (compilación)")
+    ui_warn "El núcleo nativo no compiló. OozeShell sigue funcionando en QML puro."
     if ! $IS_ARCH && command -v nix-shell >/dev/null 2>&1; then
-      ui_more "On NixOS the Qt in native/shell.nix must be the SAME one quickshell uses."
-      ui_more "Retry later with:  nix-shell $shellnix --run 'bash $script'"
+      ui_more "En NixOS el Qt de native/shell.nix debe ser el MISMO que usa quickshell."
+      ui_more "Reintenta con:  nix-shell $shellnix --run 'bash $script'"
     else
-      ui_more "Retry later with:  bash $script"
+      ui_more "Reintenta con:  bash $script"
     fi
   fi
 }
 
-# ── Links and permissions ──
+# ── Enlaces y permisos ──
 create_symlink() {
   local source="$1" target="$2"
 
   if [ ! -e "$source" ]; then
-    ui_err "Source does not exist: $source"
+    ui_err "El origen no existe: $source"
     return 0
   fi
   mkdir -p "$(dirname "$target")"
@@ -788,24 +1168,24 @@ create_symlink() {
     return 0
   fi
   if [ -e "$target" ]; then
-    ui_warn "Target already exists (not a symlink): $target"
+    ui_warn "El destino ya existe (no es un enlace): $target"
     if resolve_conflict "$target"; then
       mv "$target" "${target}.bak-${STAMP}"
-      ui_ok "Backup: ${target}.bak-${STAMP}"
+      ui_ok "Respaldo: ${target}.bak-${STAMP}"
     else
-      ui_more "Skipped (real file kept)."
+      ui_more "Omitido (se conserva tu archivo)."
       return 0
     fi
   fi
   ln -s "$source" "$target"
-  ui_ok "Linked: $target -> $source"
+  ui_ok "Enlazado: $target -> $source"
 }
 
 link_configs() {
   local items=() item wm tool
   mapfile -t items < <(sed -n '/^config_items=(/,/^)/p' "$INSTALLER" | grep -o '"[^"]*"' | tr -d '"')
   if [ "${#items[@]}" -eq 0 ]; then
-    ui_warn "Could not read config_items from install-oozedots.sh; link check skipped."
+    ui_warn "No se pudo leer config_items de install-oozedots.sh; se omite la revisión de enlaces."
     return 0
   fi
   if $INSTALL_LEGACY; then items+=("swaync" "swayosd"); fi
@@ -829,9 +1209,9 @@ link_configs() {
     create_symlink "$tool" "$HOME/.local/bin/oozeshell"
   fi
 
-  ui_ok "Links verified"
+  ui_ok "Enlaces verificados"
   if [ "${#FOREIGN_LINKS[@]}" -gt 0 ]; then
-    ui_info "Left alone (linked somewhere else, maybe Home Manager): ${FOREIGN_LINKS[*]}"
+    ui_info "Se dejaron tal cual (enlazados a otro sitio, quizá Home Manager): ${FOREIGN_LINKS[*]}"
   fi
 }
 
@@ -840,7 +1220,7 @@ fix_permissions() {
   if ! $IS_ARCH && [ -f "$DOTFILES/nix-rofi" ]; then chmod +x "$DOTFILES/nix-rofi"; fi
   find "$DOTFILES/.config" -type f \( -name '*.sh' -o -name '*.py' \) \
     -not -path '*/native/*/build/*' ! -perm -u+x -exec chmod +x {} + 2>/dev/null || true
-  ui_ok "Scripts are executable"
+  ui_ok "Los scripts son ejecutables"
 }
 
 migrate_ipc_binds() {
@@ -856,13 +1236,13 @@ migrate_ipc_binds() {
     fi
   done
   if [ "${#legacy[@]}" -eq 0 ]; then
-    ui_ok "Keybind IPC calls are current"
+    ui_ok "Las llamadas IPC de los atajos están al día"
     return 0
   fi
-  ui_warn "Legacy IPC calls found in: ${legacy[*]}"
-  if ! ask_yes_no "Migrate them now?" y \
-    "Only the IPC call syntax changes; a backup is saved in $BACKUP_DIR."; then
-    ui_more "Skipped. Run install-oozedots.sh later: it migrates them too."
+  ui_warn "Llamadas IPC antiguas encontradas en: ${legacy[*]}"
+  if ! ask_yes_no "¿Migrarlas ahora?" y \
+    "Solo cambia la sintaxis de la llamada IPC; se guarda un respaldo en $BACKUP_DIR."; then
+    ui_more "Omitido. Ejecuta install-oozedots.sh más tarde: también las migra."
     return 0
   fi
   mkdir -p "$BACKUP_DIR"
@@ -876,7 +1256,7 @@ migrate_ipc_binds() {
       -e 's#OozeShell-mango/shell\.qml#OozeShell/shell.qml#g' \
       -e 's#(qs|quickshell) ipc -p (/home/[^/ ]+|~|\$HOME)/\.config/quickshell/OozeShell call (--[[:space:]]+)?apps #quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps #g' \
       "$f"
-    ui_ok "IPC calls updated in $f (backup: $bak)"
+    ui_ok "Llamadas IPC actualizadas en $f (respaldo: $bak)"
   done
   RESTART_NEEDED=true
 }
@@ -890,18 +1270,18 @@ update_fontconfig() {
     mkdir -p "$(dirname "$dst")"
     cp -f "$src" "$dst"
     fc-cache -f >/dev/null 2>&1 || true
-    ui_ok "fontconfig updated (icon fallback)"
+    ui_ok "fontconfig actualizado (iconos de respaldo)"
   fi
 }
 
-# ── Environment ──
+# ── Entorno ──
 apply_env_lua() {
   local tmp qml_line
   qml_line='hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/share/oozeshell/qml")'
 
   if [ ! -f "$ENVLUA" ]; then
-    ui_warn "env.lua not found: $ENVLUA"
-    ui_more "Add this to your Hyprland session environment by hand if you use the native core:"
+    ui_warn "No se encontró env.lua: $ENVLUA"
+    ui_more "Si usas el núcleo nativo, agrega esto al entorno de tu sesión de Hyprland a mano:"
     ui_more "  $qml_line"
     return 0
   fi
@@ -920,32 +1300,49 @@ apply_env_lua() {
   fi
 
   if cmp -s "$tmp" "$ENVLUA"; then
-    ui_ok "env.lua is current"
+    ui_ok "env.lua está al día"
   else
     mkdir -p "$BACKUP_DIR"
     cp -f "$ENVLUA" "$BACKUP_DIR/env.lua.bak-${STAMP}"
     cat "$tmp" > "$ENVLUA"
     ENV_CHANGED=true
-    ui_ok "env.lua re-applied (backup: $BACKUP_DIR/env.lua.bak-${STAMP})"
+    ui_ok "env.lua reaplicado (respaldo: $BACKUP_DIR/env.lua.bak-${STAMP})"
   fi
   rm -f "$tmp"
 }
 
-# ── Optional parts ──
+# ── Procesos residentes de OozeWalls ──
+refresh_oozewalls() {
+  local bin="$HOME/.local/bin/oozewalls" bg_re='oozewalls(-bin)? [_]_bg' live_re='oozewalls-live(-bin)? [_]_live'
+  if [ ! -x "$bin" ]; then return 0; fi
+  if ! pgrep -f "$bg_re" >/dev/null 2>&1 && ! pgrep -f "$live_re" >/dev/null 2>&1; then return 0; fi
+  pkill -f "$bg_re" >/dev/null 2>&1 || true
+  pkill -f "$live_re" >/dev/null 2>&1 || true
+  if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    sleep 1
+    PATH="$HOME/.local/bin:$PATH" setsid -f "$bin" restore >/dev/null 2>&1 || true
+    ui_ok "Fondo reiniciado con el OozeWalls nuevo"
+  else
+    ui_info "Hay procesos de OozeWalls de la versión anterior; se renuevan al reaplicar el fondo o al reiniciar la sesión."
+  fi
+}
+
+# ── Partes opcionales ──
 update_oozewalls() {
   local dir ok=false
   if ! oozewalls_installed; then return 0; fi
   if [ ! -f "$OOZEWALLS_ZIP" ]; then
-    ui_info "OozeWalls.zip not found in $DOTFILES; the installed engine is left as is."
+    ui_info "No se encontró OozeWalls.zip en $DOTFILES; el motor instalado se deja como está."
     return 0
   fi
   if ! $FORCE && ! oozewalls_zip_changed; then
-    ui_ok "OozeWalls is current"
+    ui_ok "OozeWalls está al día"
     return 0
   fi
-  if ! ask_yes_no "OozeWalls changed. Rebuild it now?" y \
-    "Written in Rust; takes a few minutes. The old binary keeps working if you say no." \
-    "The source is extracted from OozeWalls.zip into $OOZEWALLS_SRC."; then
+  if ! ask_yes_no "OozeWalls cambió. ¿Recompilarlo ahora?" y \
+    "Escrito en Rust; tarda unos minutos. Si dices que no, el binario viejo sigue funcionando." \
+    "El código se descomprime de OozeWalls.zip en $OOZEWALLS_SRC."; then
+    ui_info "Sin recompilar, SlideView y otras novedades del motor no estarán disponibles; OozeShell recorta la imagen mientras tanto."
     return 0
   fi
 
@@ -955,61 +1352,67 @@ update_oozewalls() {
     if ! command -v cargo >/dev/null 2>&1; then install_pkgs rust; fi
   fi
 
-  ui_task "Extracting OozeWalls.zip into $OOZEWALLS_SRC"
+  ui_task "Descomprimiendo OozeWalls.zip en $OOZEWALLS_SRC"
   if ! extract_oozewalls; then
-    FAILED+=("oozewalls (extraction)")
-    ui_warn "Could not extract OozeWalls.zip; the installed engine is left as is."
+    FAILED+=("oozewalls (descompresión)")
+    ui_warn "No se pudo descomprimir OozeWalls.zip; el motor instalado se deja como está."
     return 0
   fi
   dir="$(oozewalls_root)"
   chmod +x "$dir/install.sh"
 
-  ui_task "Building the OozeWalls engine"
+  ui_task "Compilando el motor OozeWalls"
   if command -v cargo >/dev/null 2>&1; then
     bash "$dir/install.sh" && ok=true
   elif ! $IS_ARCH && command -v nix-shell >/dev/null 2>&1; then
     nix-shell -p cargo rustc gcc pkg-config --run "bash '$dir/install.sh'" && ok=true
   else
-    ui_warn "cargo not found."
+    ui_warn "No se encontró cargo."
   fi
 
   if $ok; then
     state_set oozewalls_zip "$CUR_OW_ZIP"
-    ui_ok "OozeWalls rebuilt: $HOME/.local/bin/oozewalls"
+    ui_ok "OozeWalls recompilado: $HOME/.local/bin/oozewalls"
+    refresh_oozewalls
   else
-    FAILED+=("oozewalls (build)")
-    ui_warn "OozeWalls did not build. Retry later with:  bash $dir/install.sh"
+    FAILED+=("oozewalls (compilación)")
+    ui_warn "OozeWalls no compiló. Reintenta con:  bash $dir/install.sh"
   fi
 }
 
-# ── Summary ──
+# ── Resumen ──
 summary() {
   local f
+  ui_rule
   if [ "${#FAILED[@]}" -gt 0 ]; then
+    ui_big "CASI LISTO" 2 yellow
+    ui_center "La actualización terminó, pero faltó algo" "$C_BOLD"
     echo
-    ui_warn "These steps did NOT complete:"
-    for f in "${FAILED[@]}"; do echo "      - $f"; done
-    ui_more "Check names with: pacman -Ss <name>  /  ${AUR_HELPER:-paru} -Ss <name>"
+    ui_warn "Estos pasos NO se completaron:"
+    for f in "${FAILED[@]}"; do ui_more "- $f"; done
+    ui_more "Revisa los nombres con: pacman -Ss <nombre>  /  ${AUR_HELPER:-paru} -Ss <nombre>"
+  else
+    ui_big "LISTO" 2 green
+    ui_center "OozeDots se actualizó correctamente" "$C_BOLD"
   fi
-  ui_banner "OozeDots update complete"
   echo
   if [ "$OLD_HEAD" != "$NEW_HEAD" ]; then
-    echo "Repository:     ${OLD_HEAD:0:7} -> ${NEW_HEAD:0:7}"
+    ui_row "Repositorio" "${OLD_HEAD:0:7} -> ${NEW_HEAD:0:7}"
   fi
   if $STASH_KEPT; then
-    echo "Local changes:  kept in the stash (see the warning above)"
+    ui_row "Cambios locales" "siguen en el stash (mira el aviso de arriba)"
   fi
   if $ENV_CHANGED; then
-    echo "env.lua:        changed; log out and back in for the session environment to apply"
+    ui_row "env.lua" "cambió: cierra sesión y vuelve a entrar"
   fi
   if ! $IS_ARCH && changed_in "NixOSInstallation.md"; then
-    echo "Dependencies:   the list changed; review $NIXOS_MD"
+    ui_row "Dependencias" "la lista cambió: revisa $NIXOS_MD"
   fi
   if changed_in "update-oozedots.sh"; then
-    echo "Updater:        this script changed in the update; run it once more to use the new steps"
+    ui_row "Actualizador" "cambió: ejecútalo otra vez para usar los pasos nuevos"
   fi
   if changed_in "install-oozedots.sh"; then
-    echo "Installer:      changed in the update; read the diff if you rely on its questions"
+    ui_row "Instalador" "cambió: lee las diferencias si dependes de sus preguntas"
   fi
 }
 
@@ -1018,72 +1421,94 @@ restart_shell() {
   launch="$(oozeshell_tools)/ooze-launch.sh"
   if ! $RESTART_NEEDED; then return 0; fi
   if [ ! -f "$launch" ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-    echo "Restart:        log out and back in (or run: bash $launch)"
+    echo
+    printf '  %sReinicio:%s  cierra sesión y vuelve a entrar (o ejecuta: bash %s)\n' "$C_BOLD" "$C_RESET" "$launch"
     return 0
   fi
-  if ask_yes_no "Reload Hyprland and restart OozeShell now?" n \
-    "Closes and reopens the shell; your windows are not touched."; then
+  if ask_yes_no "¿Recargar Hyprland y reiniciar OozeShell ahora?" n \
+    "Cierra y vuelve a abrir el shell; tus ventanas no se tocan."; then
     if command -v hyprctl >/dev/null 2>&1; then hyprctl reload >/dev/null 2>&1 || true; fi
     setsid -f bash "$launch" >/dev/null 2>&1
-    ui_ok "OozeShell restarting"
+    ui_ok "OozeShell se está reiniciando"
   else
-    echo "Later:          hyprctl reload  ·  bash $launch"
+    echo
+    printf '  %sMás tarde:%s  hyprctl reload  ·  bash %s\n' "$C_BOLD" "$C_RESET" "$launch"
   fi
 }
 
-# ── Main ──
+# ── Principal ──
 main() {
   parse_args "$@"
+  quick_arch
 
-  ui_banner "OozeDots / OozeShell" "Updater"
+  ui_hero "OOZEDOTS" "Actualizador · Hyprland + OozeShell"
 
-  ui_phase "Checking"
+  if ! $ARGS_GIVEN && $UI_TTY; then
+    show_menu
+  fi
+
+  if $CHECK; then
+    UI_PHASE_TOTAL=0
+  elif $IS_ARCH; then
+    UI_PHASE_TOTAL=6
+  else
+    UI_PHASE_TOTAL=5
+  fi
+
+  ui_phase "Revisando" "REVISANDO"
   pre_checks
   detect_distro
   snapshot_state
   fetch_remote
 
   if $CHECK; then
-    if zip_changed; then ui_info "OozeShell.zip differs from the installed one."; fi
-    if oozewalls_zip_changed; then ui_info "OozeWalls.zip differs from the installed one."; fi
-    if qt_changed; then ui_info "Qt changed ($QT_RECORDED -> $QT_NOW): the native core needs a rebuild."; fi
+    if zip_changed; then ui_info "OozeShell.zip es distinto del instalado."; fi
+    if oozewalls_zip_changed; then ui_info "OozeWalls.zip es distinto del instalado."; fi
+    if qt_changed; then ui_info "Qt cambió ($QT_RECORDED -> $QT_NOW): el núcleo nativo necesita recompilarse."; fi
+    ui_rule
     if [ "$BEHIND" -gt 0 ] || zip_changed || oozewalls_zip_changed || qt_changed; then
-      ui_info "Update available. Run update-oozedots.sh to apply it."
+      ui_big "HAY NOVEDADES" 1 yellow
+      ui_center "Ejecuta update-oozedots.sh para aplicarlas" "$C_BOLD"
     else
-      ui_ok "Already up to date."
+      ui_big "AL DIA" 2 green
+      ui_center "Ya está todo al día" "$C_BOLD"
     fi
+    echo
     exit 0
   fi
   if nothing_to_do; then
-    ui_ok "Already up to date."
+    ui_rule
+    ui_big "AL DIA" 2 green
+    ui_center "Ya está todo al día" "$C_BOLD"
+    echo
     exit 0
   fi
 
-  ui_phase "Repository"
+  ui_phase "Repositorio" "REPOSITORIO"
   sync_repo
   if $PULL_FAILED; then
-    ui_err "The repository was not updated; the rest of the update was skipped."
+    ui_err "El repositorio no se actualizó; se omitió el resto de la actualización."
     exit 1
   fi
 
   if $IS_ARCH; then
-    ui_phase "Arch Linux"
+    ui_phase "Arch Linux" "ARCH LINUX"
     system_update
     update_packages
     update_tachidesk_ctl
   fi
 
-  ui_phase "OozeShell"
+  ui_phase "OozeShell" "OOZESHELL"
   update_oozeshell
   update_native
 
-  ui_phase "Links and permissions"
+  ui_phase "Enlaces y permisos" "ENLACES Y PERMISOS"
   link_configs
   fix_permissions
   migrate_ipc_binds
   update_fontconfig
 
-  ui_phase "Environment"
+  ui_phase "Entorno" "ENTORNO"
   apply_env_lua
   update_oozewalls
 

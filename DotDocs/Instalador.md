@@ -23,31 +23,32 @@ En otras distros solo escribe `NixOSInstallation.md` y enlaza `nix-rofi`.
 
 | Opción | Efecto |
 | --- | --- |
-| `-y`, `--yes` | Acepta la respuesta sugerida a todo. |
+| `-y`, `--yes` | Acepta la respuesta sugerida a todo, sin menú. |
+| `-n`, `--dry-run` | Modo prueba: pregunta, muestra el plan y termina sin cambiar nada. |
 | `-h`, `--help` | Muestra la ayuda. |
 
 ## Preguntas y qué responder
 
-Responde `y` o `n`; `Enter` acepta la sugerida.
+Al abrir el instalador elige **Instalación rápida** (usa todas las sugeridas) o **Personalizada**. En las preguntas, muévete con ←/→ o ↑/↓ y pulsa `Enter`; también sirven `S`/`N` o el número de la opción.
 
 | Pregunta | Si dudas | Notas |
 | --- | --- | --- |
-| `Are you installing on Arch Linux?` | `y` en Arch | `n` no instala paquetes. |
-| `Install the AUR helper 'paru'?` | `y` | `matugen`, `mpvpaper`, `awww` y algunas fuentes pueden requerirlo. |
-| `Update the whole system first?` | `y` | Evita problemas de versiones. |
-| `Which terminal should I install?` | Cualquiera | `foot` es ligera, `kitty` amigable. |
-| `Enable NetworkManager, Bluetooth and power-profiles-daemon?` | `y` | `n` solo si usas `iwd` u otra herramienta. |
-| `Install Waybar?` | `n` | Barra opcional. |
-| `Also install swaync, swayosd and wlogout?` | `n` | OozeShell ya los reemplaza. |
-| `Install the extras bundle?` | `n` | Descarga grande. |
-| `Install the Suwayomi manga server?` | `n` | Pasos en `SuwayomiSetup.md`. |
-| `Start Tachidesk right after installing it?` | `n` | Nunca arranca con el sistema. |
-| `Enable the Nvidia variables in Hyprland's env.lua?` | Según GPU | Comprueba con `lspci \| grep -i nvidia`. |
-| `Build the native animation core?` | `y` | Opcional, cerca de un minuto. |
-| `Build the OozeWalls wallpaper engine?` | `n` | Solo aparece si existe `OozeWalls.zip`. |
-| `What if a config already exists in ~/.config?` | «Ask me each time» | Otras: reemplazar todo o conservar los tuyos. |
-| `Replace it with the dotfiles version?` | `y` | Tu archivo pasa a `.bak-<fecha>`. |
-| `Start the installation?` | `y` | Antes de esto no se ha cambiado nada. |
+| `¿Estás instalando en Arch Linux?` | Sí en Arch | No instala paquetes. |
+| `¿Instalar el ayudante del AUR 'paru'?` | Sí | `matugen`, `mpvpaper`, `awww` y algunas fuentes pueden requerirlo. |
+| `¿Actualizar todo el sistema primero?` | Sí | Evita problemas de versiones. |
+| `¿Qué terminal instalo?` | Cualquiera | `foot` es ligera, `kitty` amigable. |
+| `¿Activar NetworkManager, Bluetooth y power-profiles-daemon?` | Sí | No solo si usas `iwd` u otra herramienta. |
+| `¿Instalar Waybar?` | No | Barra opcional. |
+| `¿Instalar también swaync, swayosd y wlogout?` | No | OozeShell ya los reemplaza. |
+| `¿Instalar el paquete de extras?` | No | Descarga grande. |
+| `¿Instalar el servidor de manga Suwayomi?` | No | Pasos en `SuwayomiSetup.md`. |
+| `¿Iniciar Tachidesk justo después de instalarlo?` | No | Nunca arranca con el sistema. |
+| `¿Activar las variables de Nvidia en el env.lua de Hyprland?` | Según GPU | Comprueba con `lspci \| grep -i nvidia`. |
+| `¿Compilar el núcleo nativo de animaciones?` | Sí | Opcional, cerca de un minuto. |
+| `¿Compilar el motor de fondos OozeWalls?` | No | Solo aparece si existe `OozeWalls.zip`. |
+| `¿Qué hago si ya existe una configuración en ~/.config?` | «Preguntarme cada vez» | Otras: reemplazar todo o conservar los tuyos. |
+| `¿Reemplazarlo por la versión de los dotfiles?` | Sí | Tu archivo pasa a `.bak-<fecha>`. |
+| `¿Empezar la instalación?` | Sí | Antes de esto no se ha cambiado nada. |
 
 ## Qué se enlaza
 

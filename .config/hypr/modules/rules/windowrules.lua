@@ -39,7 +39,6 @@ hl.layer_rule({
   blur         = true,
   ignore_alpha = 0.5,
 })
-
 hl.layer_rule({
   match        = { namespace = "mpvpaper" },
   no_anim      = true,
@@ -59,7 +58,7 @@ hl.window_rule({
     size  = {980, 640},
 })
 
--- ============================================================================
+-- =================a===========================================================
 --WINDOW RULES -------------------------------------------------
 -- ============================================================================
 
@@ -131,6 +130,18 @@ hl.window_rule({
   fullscreen = false,
 })
 
+-- SOBER/ROBLOX RULES 
+hl.window_rule({
+  match = { 
+    class = "^org.vinegarhq.Sober$", 
+    title = "^(Communities|Inventory|Trades|Messages|Buy Robux|Account info)$" 
+    },
+  float = true,
+  no_blur = true,
+  border_size = 3,
+  fullscreen = false,
+})
+
 --------------------------------------------------
 -- GENERAL-RULES ---------------------------------
 --------------------------------------------------
@@ -141,7 +152,6 @@ hl.window_rule({
   match = { class = "^com.mitchellh.ghostty$"},
   border_size = 0,
 })
-
 
 -- Telegram NO float.
 hl.window_rule({
@@ -159,6 +169,7 @@ hl.window_rule({
     float = true,
     border_size = 0,
 })
+
 --Sonora Music Player
 hl.window_rule({
     name = "sonora",
