@@ -1,6 +1,0 @@
-singleton MprisBackend 1.0 MprisBackend.qml
-singleton MprisStyles 1.0 MprisStyles.qml
-Mpris 1.0 Mpris.qml
-MprisWaves 1.0 MprisWaves.qml
-MprisVolume 1.0 MprisVolume.qml
-MprisView 1.0 MprisView.qml
