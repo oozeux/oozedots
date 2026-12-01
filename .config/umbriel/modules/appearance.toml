@@ -1,0 +1,44 @@
+# MODULE: appearance
+
+# WINDOWS
+[appearance]
+prefer_no_csd = true
+border_width = 0
+corner_radius = 10
+drag_opacity = 0.85
+opaque_fullscreen = true
+
+# TITLE BAR
+[appearance.title_bar]
+mode = "off"
+height = 28
+font = "sans 10"
+title_align = "left"
+button_position = "right"
+buttons = ["minimize", "maximize", "close"]
+button_glyph = "hover"
+
+# TAB BAR
+[appearance.tab_bar]
+style = "titles"
+position = "top"
+height = 24
+font = "sans 10"
+hide_when_single = true
+max_tabs = 6
+overflow = "scroll"
+
+# BLUR
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+radius = 3
+noise = 0.02
+
+# SHADOW
+[appearance.shadow]
+enabled = false
+softness = 10
+offset_x = 0
+offset_y = 4

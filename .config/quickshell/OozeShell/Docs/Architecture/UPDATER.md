@@ -1,0 +1,22 @@
+# UPDATER — actualizador
+
+- Qué es
+  - Categoría "Actualizador" de Ajustes avanzados (grupo Sistema) para actualizar los repositorios desde el shell: dotfiles (OozeDots) y, solo en NixOS, nix-home.
+- Archivos
+  - `Settings/pages/UpdaterPage.qml` → página con dos secciones: Dotfiles y NixOS (esta solo se muestra si `WM.distro === "nixos"`).
+  - `Services/Updater/UpdaterBackend.qml` → singleton: configuración (`[updater]` en el config), consulta de estado y apertura de la terminal.
+  - `Tools/updater.py` → `status-dotfiles`, `status-nix`, `find-nix` (JSON) y `run-dotfiles`, `run-nix` (se ejecutan en la terminal).
+- Funcionamiento
+  - Al abrir la página se hace `git fetch` y se muestran los commits nuevos de la rama con upstream.
+  - "Actualizar" abre la terminal configurada y ejecuta `update-oozedots.sh` o `update-nix-home.sh` de la carpeta elegida, para que sudo y las preguntas del script funcionen.
+  - Dotfiles: la carpeta sale de `TerminalConfig.dotfilesRoot` (por defecto `~/dotfiles`). `--system` solo en Arch.
+  - nix-home: la carpeta se elige con el explorador o entre las detectadas (carpetas con `flake.nix` y `update-nix-home.sh` en `~` y `/etc/nixos`), por si fue renombrada.
+  - Modo de aplicación de nix-home: `boot` (por defecto, `nixos-rebuild boot`, activa al reiniciar), `switch` (`nixos-rebuild switch`, activa ya), `ask` (usa el flujo propio del script) y `none` (`--no-apply`). En `boot` y `switch` el script se ejecuta con `--no-apply` y después se lanza `nixos-rebuild --flake <carpeta>`.
+- Resultado y errores
+  - Cada ejecución corre en un pseudo-terminal y guarda el registro (sin colores) y el resultado en `~/.local/state/oozeshell/updater/` (`dotfiles|nix` + `.log` / `.json`).
+  - Si el script reporta problemas, antes de `nixos-rebuild` se pregunta si aplicar igualmente (por defecto no).
+  - Estado: `ok`, `partial` (rc 0 pero el script listó pasos sin completar o hubo líneas `✗`) o `failed` (rc distinto de 0: el script falló, o `nixos-rebuild` no compiló).
+  - La página lo muestra con los problemas y "Ver registro"; además se envía una notificación (crítica si no fue `ok`).
+- Claves de config (`[updater]`): `nixDir`, `nixMode`, `nixDeps`, `dotSystem`.
+- Límites
+  - `update-oozedots.sh` tiene la carpeta fija en `~/dotfiles`; con otra ruta el script avisa que no la encuentra.

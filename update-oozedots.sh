@@ -1362,10 +1362,10 @@ update_oozewalls() {
   chmod +x "$dir/install.sh"
 
   ui_task "Compilando el motor OozeWalls"
-  if command -v cargo >/dev/null 2>&1; then
+  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$dir/shell.nix" ]; then
+    nix-shell "$dir/shell.nix" --run "bash '$dir/install.sh'" && ok=true
+  elif command -v cargo >/dev/null 2>&1; then
     bash "$dir/install.sh" && ok=true
-  elif ! $IS_ARCH && command -v nix-shell >/dev/null 2>&1; then
-    nix-shell -p cargo rustc gcc pkg-config --run "bash '$dir/install.sh'" && ok=true
   else
     ui_warn "No se encontró cargo."
   fi
@@ -1376,7 +1376,11 @@ update_oozewalls() {
     refresh_oozewalls
   else
     FAILED+=("oozewalls (compilación)")
-    ui_warn "OozeWalls no compiló. Reintenta con:  bash $dir/install.sh"
+    if ! $IS_ARCH && [ -d /nix/store ] && [ -f "$dir/shell.nix" ]; then
+      ui_warn "OozeWalls no compiló. Reintenta con:  nix-shell $dir/shell.nix --run 'bash $dir/install.sh'"
+    else
+      ui_warn "OozeWalls no compiló. Reintenta con:  bash $dir/install.sh"
+    fi
   fi
 }
 

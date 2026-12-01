@@ -1,0 +1,18 @@
+# MODULE: effects
+
+[include]
+files = ["/run/current-system/sw/share/umbriel/effects/border/pulse/effect.toml"]
+
+[effects.pool.borders]
+kind = "border"
+choose = ["pulse"]
+selection = "unused_first"
+
+[effects]
+border = "borders"
+border_unfocused = false
+
+[keybinds]
+"Mod+Shift+E" = "effect-border-cycle borders"
+"Mod+Ctrl+E" = "effect-border-toggle"
+"Mod+Alt+E" = "effect-border-reset"

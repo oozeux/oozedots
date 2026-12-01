@@ -1,7 +1,7 @@
 return {
-    primary   = "rgba(7ed0ffff)",
-    tertiary  = "rgba(b5c5f9ff)",
-    outline   = "rgba(3f484fff)",
+    primary   = "rgba(8fcdffff)",
+    tertiary  = "rgba(bcc3faff)",
+    outline   = "rgba(404850ff)",
     error     = "rgba(ffb4abff)",
     error_cnt = "rgba(93000aff)",
 }

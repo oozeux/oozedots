@@ -758,10 +758,10 @@ install_oozewalls() {
   fi
   chmod +x "$dir/install.sh"
 
-  if command -v cargo >/dev/null 2>&1; then
+  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$dir/shell.nix" ]; then
+    nix-shell "$dir/shell.nix" --run "bash '$dir/install.sh'" && ok=true
+  elif command -v cargo >/dev/null 2>&1; then
     bash "$dir/install.sh" && ok=true
-  elif ! $IS_ARCH && command -v nix-shell >/dev/null 2>&1; then
-    nix-shell -p cargo rustc gcc pkg-config --run "bash '$dir/install.sh'" && ok=true
   else
     ui_warn "No se encontró cargo; no se puede compilar OozeWalls."
   fi
@@ -772,7 +772,11 @@ install_oozewalls() {
     ui_ok "OozeWalls instalado: $HOME/.local/bin/oozewalls"
     refresh_oozewalls
   else
-    ui_warn "OozeWalls no compiló. Reintenta con:  bash $dir/install.sh"
+    if ! $IS_ARCH && [ -d /nix/store ] && [ -f "$dir/shell.nix" ]; then
+      ui_warn "OozeWalls no compiló. Reintenta con:  nix-shell $dir/shell.nix --run 'bash $dir/install.sh'"
+    else
+      ui_warn "OozeWalls no compiló. Reintenta con:  bash $dir/install.sh"
+    fi
     FAILED+=("oozewalls (compilación)")
   fi
   return 0
@@ -1664,7 +1668,8 @@ hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/share/oozeshell/qml")
 
 OozeWalls viaja como `OozeWalls.zip` en la raíz de los dotfiles. El instalador lo
 extrae en `~/.local/share/oozewalls/src`, lo compila ahí y copia `oozewalls`,
-`oozewalls-gui` y `oozewalls-live` a `~/.local/bin`.
+`oozewalls-gui` y `oozewalls-live` a `~/.local/bin`. En NixOS compila dentro de
+`nix-shell shell.nix` (el del propio OozeWalls, con mpv, GL y wayland).
 
 - Compilación: `cargo` + `rustc` + `gcc` + `pkg-config`
 - Ejecución: wayland, libxkbcommon, mesa/libglvnd (GL/EGL), fontconfig,

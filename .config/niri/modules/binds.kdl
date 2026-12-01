@@ -44,6 +44,10 @@ binds {
         spawn-sh "~/.config/rofi/Launcher/launcher.sh";
     }
 
+    // OozeLogin Settings
+        Mod+O {
+        spawn-sh "oozelogin-settings";
+    }
     // Coding workspace toggle from Hyprland:
     // Niri has no per-workspace "remove gaps + remove border" toggle matching
     // the old Lua function, so this bind is intentionally not recreated.
@@ -191,7 +195,7 @@ binds {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- powermenu toggle";
     }
 
-    Mod+O {
+    Mod+Q {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- overview toggle";
     }
 

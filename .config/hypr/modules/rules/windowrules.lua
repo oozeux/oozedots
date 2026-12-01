@@ -58,6 +58,19 @@ hl.window_rule({
     size  = {980, 640},
 })
 
+hl.window_rule({
+    name  = "nix-installer",
+    match = { class = "^(org.quickshell)$", title = "^(Nix Home · Instalador)$" },
+    float = false,
+})
+
+hl.window_rule({
+    name  = "Selector de carpeta",
+    match = { class = "^(xdg-desktop-portal-gtk)$", title = "^(Carpeta de configuración|Folder)$" },
+    float = true,
+    border_size = 0,
+    size  = {980, 640},
+})
 -- =================a===========================================================
 --WINDOW RULES -------------------------------------------------
 -- ============================================================================

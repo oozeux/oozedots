@@ -1,0 +1,30 @@
+# Auto-generado por OozeShell (APPEARANCE). No editar a mano.
+# Perfil: smooth
+[animation]
+enabled = true
+
+[animation.windows_in]
+style = "popin"
+scale = 0.9
+duration_ms = 180
+curve = "0.16,1,0.3,1"
+
+[animation.windows_out]
+style = "popin"
+scale = 0.9
+duration_ms = 160
+curve = "0.5,1,0.89,1"
+
+[animation.windows_move]
+curve = "spring:1,700"
+
+[animation.windows_resize]
+curve = "spring:1,700"
+
+[animation.workspaces]
+style = "slide"
+curve = "spring:1,900"
+
+[animation.overview]
+curve = "spring:1,700"
+workspace_curve = "spring:1,1000"

@@ -1,0 +1,25 @@
+# MODULE: animations
+
+# DEFAULTS
+[animation.windows_opacity]
+enabled = true
+curve = "spring:1,900"
+
+[animation.dialogs]
+enabled = true
+dim = 0.3
+
+[animation.scratchpad]
+enabled = true
+dim = 0.6
+blur = false
+
+[animation.border]
+enabled = true
+curve = "spring:1,900"
+
+[animation.layers]
+enabled = false
+
+[animation.windows_drag]
+physics = false

@@ -1,0 +1,161 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+format = """
+[](fg:#7f1d1d)\
+$os\
+$username\
+[](bg:#262626 fg:#7f1d1d)\
+$directory\
+[](fg:#262626 bg:#b91c1c)\
+$git_branch\
+$git_status\
+[](fg:#b91c1c bg:#404040)\
+$c\
+$cpp\
+$rust\
+$golang\
+$nodejs\
+$bun\
+$php\
+$java\
+$kotlin\
+$haskell\
+$python\
+$lua\
+[](fg:#404040 bg:#171717)\
+$time\
+[ ](fg:#171717)\
+$cmd_duration\
+$line_break\
+$character"""
+
+[os]
+disabled = false
+style = "bg:#7f1d1d fg:#fecaca"
+format = '[ $symbol ]($style)'
+
+[os.symbols]
+Windows = "󰖲"
+Ubuntu = "󰕈"
+Debian = "󰣚"
+Fedora = "󰣛"
+Arch = "󰣇"
+Mint = "󰣭"
+Manjaro = ""
+Pop = ""
+EndeavourOS = ""
+CachyOS = ""
+NixOS = ""
+Macos = "󰀵"
+Linux = "󰌽"
+Alpine = ""
+Gentoo = "󰣨"
+SUSE = ""
+
+[username]
+show_always = false
+style_user = "bg:#7f1d1d fg:#fecaca"
+style_root = "bg:#7f1d1d fg:#fecaca bold"
+format = '[$user ]($style)'
+
+[directory]
+style = "bg:#262626 fg:#e5e5e5"
+format = '[ $path ]($style)'
+truncation_length = 3
+truncation_symbol = "…/"
+
+[directory.substitutions]
+"Documents" = "󰈙 "
+"Downloads" = " "
+"Music" = "󰝚 "
+"Pictures" = " "
+"Developer" = "󰋋 "
+
+[git_branch]
+symbol = ""
+style = "bg:#b91c1c"
+format = '[[ $symbol $branch ](fg:#ffffff bg:#b91c1c)]($style)'
+
+[git_status]
+style = "bg:#b91c1c"
+format = '[[($all_status$ahead_behind )](fg:#ffffff bg:#b91c1c)]($style)'
+
+[c]
+symbol = " "
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[cpp]
+symbol = " "
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[rust]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[golang]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[nodejs]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[bun]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[php]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[java]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[kotlin]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[haskell]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[python]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[lua]
+symbol = ""
+style = "bg:#404040 fg:#fafafa"
+format = '[ $symbol( $version) ]($style)'
+
+[time]
+disabled = false
+time_format = "%R"
+style = "bg:#171717"
+format = '[[ ⚡ $time ](fg:#a3a3a3 bg:#171717)]($style)'
+
+[cmd_duration]
+min_time = 2000
+format = '[ took $duration ]($style)'
+style = "fg:#ef4444"
+
+[line_break]
+disabled = false
+
+[character]
+disabled = false
+success_symbol = '[☠](bold fg:#ef4444)'
+error_symbol = '[✖](bold fg:#fafafa)'
+vimcmd_symbol = '[❮](bold fg:#ef4444)'

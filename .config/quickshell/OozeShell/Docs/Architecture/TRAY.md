@@ -1,0 +1,54 @@
+# TRAY — bandeja del sistema
+
+- Qué es
+  - La fila de íconos de aplicaciones (StatusNotifierItem) que ve el usuario en la barra y en la píldora, más sus menús. Además dibuja un ícono de Bluetooth propio cuando hace falta (ver más abajo).
+- Archivos
+  - `Modules/Tray/Tray.qml` → la fila: un `Repeater` sobre `SystemTray.items` y, al final, la celda de Bluetooth propia. Calcula `count` (cuántos íconos hay) y `texSize` (tamaño de textura según escala y DPR). Lo usan `Modules/Bar/modules/TrayModule.qml` y `Modules/Pill/PillTray.qml`.
+  - `Modules/Tray/TrayIconImage.qml` → dibuja un ícono. Recibe `raw` (la cadena `icon` del ítem), pide la lista de archivos candidatos a `IconResolver` y prueba uno por uno hasta que uno carga. Si ninguno carga muestra `fallbackGlyph`.
+  - `Modules/Tray/TrayMenu.qml` → ventana del menú de un ícono en la barra (`FusedWindow` + `FusedPanel`, namespace `oozeshell-tray`).
+  - `Modules/Tray/TrayMenuList.qml` → contenido del menú: encabezado (ícono + título), lista de entradas y submenús. Sirve tanto a menús de apps como a menús propios (`custom: true`).
+  - `COMMON/IconResolver.qml` → singleton que traduce `image://icon/<nombre>?path=<carpeta>` a rutas `file://`. Para íconos del tema pide la ruta a `Tools/icon-lookup.py` (un `Process` a la vez, con cola) y guarda el resultado en `themeMemo`.
+  - `Tools/icon-lookup.py` → busca un nombre de ícono en el disco sin pasar por `QIcon` ni por Quickshell: recorre `XDG_DATA_HOME`, `XDG_DATA_DIRS`, `~/.nix-profile`, `/run/current-system/sw` y `/etc/profiles/per-user/<usuario>`. Imprime una ruta absoluta o una línea vacía.
+  - `Services/Bluetooth/BluetoothBackend.qml` → aporta `trayShown`, `trayTip` y `trayEntry` para la celda de Bluetooth propia.
+- Cómo se resuelve un ícono
+  1. `Quickshell` entrega en `item.icon` una cadena. Puede ser `image://qspixmap/...` (la app mandó el bitmap), una ruta absoluta o `image://icon/<nombre>` con un `?path=` opcional (carpeta de íconos propia de la app, como Steam).
+  2. `IconResolver.candidates(raw)` devuelve una lista ordenada:
+     - `qspixmap` y cualquier otra cosa que no sea `image://icon/` → se devuelve tal cual.
+     - nombre absoluto → `file://<ruta>`.
+     - con `?path=` → primero `<carpeta>/<nombre>.png`, `.svg`, `.xpm` (o el nombre tal cual si ya trae extensión).
+     - al final, el archivo que devuelva `Tools/icon-lookup.py` para ese nombre. La primera vez no hay respuesta todavía: `themeFile` devuelve vacío, encola la búsqueda y, cuando el script termina, reasigna `themeMemo`; eso vuelve a evaluar `candidates` y `TrayIconImage` recibe la ruta.
+  3. `TrayIconImage` prueba cada candidato; un error de carga pasa al siguiente.
+- Adaptación a la paleta (`Theme.trayAdaptPref`, `ui.toml` → `trayAdapt`, activada por defecto; Ajustes → Barra; IPC `bar trayAdapt|toggleTrayAdapt`)
+  - Solo se recolorea un ícono de un solo color cuando no contrasta con la barra (`lowContrast`: su luminosidad media difiere menos de 0,35 de `Theme.bg`). Un ícono blanco en una barra oscura, o negro en una clara, no se toca y conserva todos sus detalles.
+  - Cuando sí se recolorea, se conservan los tonos: `MultiEffect` multiplica la luminosidad del ícono por `Theme.text` (`colorization: 1`), sin aplanarlo a silueta. Un ícono claro se tiñe tal cual (`brightness: 0`); uno oscuro se aclara antes (`brightness: 0.85`) para que sea visible.
+  - Detección en `TrayIconImage`: monocromo por nombre (`symbolic`, `mono`, `monochrome`) o muestreando el ícono en un `Canvas` de 16 px (casi sin saturación y poca variación de luminosidad). El muestreo también calcula la luminosidad media. El resultado `{ mono, lum }` se guarda por archivo en `IconResolver.monoMemo`.
+  - El teñido usa `layer.effect` con `MultiEffect`; `layer.textureSize` sigue a `texSize`, así que cambiar el tamaño de íconos o la escala de la barra no baja la resolución.
+  - A vigilar: los umbrales de `classify` (`40` saturación, `0.06` proporción de color, `110` rango de luminosidad) y `0.35` de `lowContrast` deciden qué se recolorea; bajar `0.35` recolorea menos íconos. `0.85` de `brightness` controla cuánto se aclara un ícono oscuro: subirlo lo vuelve más plano. Si el `Canvas` no llega a pintar, la luminosidad queda en 1 (blanco) y solo se tratan los íconos que cumplan por nombre.
+- Por qué no se usa `image://icon`
+  - Ese proveedor de Quickshell carga siempre en el hilo lector de imágenes de Qt (`QQuickPixmapReader`). Allí crea `QIcon` y carga SVG mientras el hilo principal también consulta el tema de íconos. Con muchos pedidos seguidos, `QSvgIconEngine::addFile` corrompe memoria y Quickshell muere con `Segmentation fault`.
+  - Se disparaba al abrir el menú de nm-applet para activar una red Wi-Fi: cada entrada pide un ícono de señal y, además, el ícono de la bandeja cambia varias veces por segundo (`nm-stage02-connecting01`, `…02`). El stacktrace del reporte pasa por `IconImageProvider::requestPixmap` justo ahí.
+  - Las rutas `file://` se cargan en el hilo principal (`asynchronous: false`), así que ya no hay dos hilos tocando el tema de íconos.
+  - Segundo fallo (Quickshell 0.3.0, Qt 6.11): `Quickshell.iconPath(nombre, true)` no devuelve una ruta de archivo, devuelve siempre `image://icon/<nombre>`. La versión anterior de `IconResolver.themeFile` lo pasaba tal cual como candidato, así que `TrayIconImage` terminaba entregando `image://icon/...` a un `Image` y la regla de arriba no se cumplía. El crash `Aborted (6)` del reporte (`__cxa_pure_virtual` dentro de `QPlatformPixmap::fromFile`, llamado desde `IconImageProvider::requestPixmap`) ocurre en el hilo principal justo cuando nm-applet actualiza `IconName`, `IconPixmap` e `IconThemePath` a la vez.
+  - Hipótesis sin confirmar: `AppIcon.qml` carga con `asynchronous: true`, es decir en el hilo lector de Qt, mientras `TrayIconImage` carga con `asynchronous: false` en el hilo principal; ambos pasan por el mismo proveedor y por `QIconLoader`. Una llamada virtual pura apunta a un objeto dañado o ya destruido, lo que encaja con dos hilos tocando el mismo estado, pero el reporte no lo demuestra.
+  - Arreglo aplicado: `IconResolver.themeFile` ya no usa `Quickshell.iconPath`; resuelve con `Tools/icon-lookup.py`. Ninguna ruta del tray pasa ahora por el proveedor `image://icon`.
+  - Pendiente: `COMMON/AppIcon.qml`, `Modules/Dock/Dock.qml`, `Modules/Taskbar/Taskbar.qml`, `Modules/Taskbar/TaskbarList.qml` y `Modules/Overview/Overview.qml` siguen usando `Quickshell.iconPath`, o sea el proveedor. Si el crash vuelve sin pasar por el tray, el siguiente paso es migrarlos al mismo resolvedor.
+  - Regla: en este proyecto no se escribe `image://icon/` en ningún `Image` de la bandeja. Para un ícono de bandeja se usa `TrayIconImage`.
+- Ícono de Bluetooth propio
+  - Qué resuelve: el ícono de Bluetooth de la bandeja lo pone una app externa (blueman, etc.). Si esa app no está corriendo en la sesión, no hay nada que ver. Esto pasa en Hyprland cuando la app no se lanza (Hyprland no ejecuta el autostart de XDG por sí solo); en niri sí se lanza y por eso allí sí aparecía.
+  - Cuándo se muestra (`Tray.showBluetooth`): hay adaptador, Bluetooth está encendido (`BluetoothBackend.trayShown`) y no hay ya un ítem externo activo cuyo `id`, `title` o `tooltipTitle` contenga «blue» (`Tray.externalBluetooth`). Así no se duplica si blueman sí está.
+  - Aspecto: glifo de `BluetoothBackend.statusIcon`; en color primario si hay dispositivos conectados y color de texto si no. El tooltip es `BluetoothBackend.trayTip` (nombre del dispositivo o cantidad).
+  - Menú (clic o clic derecho, `BluetoothBackend.trayEntry`, entrada `custom: true`): «Apagar Bluetooth», y debajo los dispositivos emparejados o conectados; pulsar uno lo conecta o desconecta (`BluetoothBackend.activate`).
+  - Si Bluetooth está apagado no se muestra nada (igual que blueman). Se enciende desde el dashboard o con el IPC `bluetooth`.
+- Ícono de Suwayomi propio
+  - Celda `suwaCell` en `Modules/Tray/Tray.qml`, visible mientras el servicio corre (ver SUWAYOMI.md). Clic izquierdo abre Suwayomi; clic derecho abre el menú propio con Abrir, Reiniciar y Detener.
+- Menús propios (`custom: true`)
+  - Un objeto con `custom: true`, `title`, `glyph` e `items`. Cada item: `{ isSeparator, hasChildren, enabled, icon, text, glyph, triggered }`. Lo usan la grabación de pantalla (ver CAPTURE.md), Bluetooth y Suwayomi.
+- A vigilar
+  - `TrayIconImage` solo cubre rutas en `?path=` de la forma `<carpeta>/<nombre>.<ext>`. Una app que ponga sus íconos en subcarpetas del tipo `hicolor/48x48/apps/` mostrará el glifo de respaldo; habría que añadir esas rutas en `IconResolver.candidates`.
+  - `IconResolver.themeMemo` guarda también los fallos (cadena vacía), así que un ícono que no existe no se vuelve a buscar hasta reiniciar el shell. Instalar un tema nuevo requiere reiniciar.
+  - `Tools/icon-lookup.py` necesita `python3` en el `PATH`; sin él, los íconos del tema se ven como el glifo de respaldo.
+  - `Tray.externalBluetooth` se decide por texto («blue»). Una app de otra cosa que lleve «blue» en su nombre ocultaría el ícono propio.
+- Cómo probar
+  - Crash: abrir el menú de nm-applet en la bandeja y activar varias redes Wi-Fi seguidas; no debe aparecer `Quickshell has crashed`.
+  - Resolvedor: `python3 Tools/icon-lookup.py nm-signal-75` debe imprimir una ruta absoluta; con un nombre inexistente imprime una línea vacía.
+  - Bluetooth: con `blueman-applet` cerrado y Bluetooth encendido debe verse el glifo; abrirlo hace que el glifo propio desaparezca y quede el de blueman.

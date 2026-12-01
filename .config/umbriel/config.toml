@@ -1,0 +1,23 @@
+# MODULE: config
+
+[include]
+files = [
+  "colors.toml",
+  "autogen/themerules.toml",
+  "modules/system.toml",
+  "modules/input.toml",
+  "modules/outputs.toml",
+  "modules/appearance.toml",
+  "modules/layout.toml",
+  "modules/animations.toml",
+  "modules/rules.toml",
+  "modules/keybinds.toml",
+  "autogen/theme.toml",
+  "autogen/layout.toml",
+  "autogen/animprofile.toml",
+]
+
+[include.optional]
+files = [
+  "autogen/hide.toml",
+]

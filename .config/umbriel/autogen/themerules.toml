@@ -1,0 +1,12 @@
+# Auto-generado por OozeShell (APPEARANCE). No editar a mano.
+# Reglas globales: van antes de modules/rules.toml para que las de cada app ganen.
+
+[[window_rule]]
+blur = true
+
+[[layer_rule]]
+match.namespace = "^(oozeshell|quickshell)-"
+blur = true
+blur_ignore_alpha = 0.5
+blur_popups = true
+blur_optimized = false

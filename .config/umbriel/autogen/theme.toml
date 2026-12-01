@@ -1,0 +1,17 @@
+# Auto-generado por OozeShell (APPEARANCE). No editar a mano.
+# Se regenera cada vez que cambias algo desde el panel de apariencia.
+[layout]
+gap = 6
+
+[appearance]
+border_width = 0
+corner_radius = 10
+
+[appearance.blur]
+enabled = true
+passes = 2
+radius = 4
+
+[appearance.shadow]
+enabled = false
+softness = 0

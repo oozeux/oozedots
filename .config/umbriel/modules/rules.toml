@@ -1,0 +1,87 @@
+# MODULE: rules
+
+# STEAM
+[[window_rule]]
+match.app_id = "^steam$"
+default_floating = true
+shadow = false
+border_width = 0
+
+[[window_rule]]
+match.app_id = "^steam$"
+match.title = "^Steam$"
+default_floating = false
+shadow = true
+
+[[window_rule]]
+match.app_id = "^steam_app_2357570$"
+default_floating = false
+default_fullscreen = true
+
+[[window_rule]]
+match.app_id = "^steam_app_"
+confine_pointer = true
+
+# GAMES
+[[window_rule]]
+match.app_id = "^th10tr[.]exe$"
+default_floating = true
+border_width = 0
+shadow = false
+
+# UTILITIES
+[[window_rule]]
+match.app_id = "^[.]blueman-manager-wrapped$"
+default_floating = true
+border_width = 0
+
+[[window_rule]]
+match.app_id = "^com[.]mitchellh[.]ghostty$"
+corner_radius = 6
+border_width = 0
+
+[[window_rule]]
+match.app_id = "^org[.]quickshell$"
+default_floating = true
+border_width = 0
+default_floating_size_px = { width = 980, height = 800 }
+
+# PICTURE IN PICTURE
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true
+default_maximize = false
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+# SCREEN SHARING
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]UmbrielSharePicker$"
+default_floating = true
+default_floating_size_px = { width = 800, height = 600 }
+
+# SCRATCHPAD
+[[window_rule]]
+match.is_scratchpad = true
+border_color_focused = "#BBC6EAFF"
+border_color_unfocused = "#414750FF"
+
+# STACKING
+[[window_rule]]
+match.layout = "stacking"
+title_bar = "on"
+
+[[window_rule]]
+match.is_maximized_to_edges = true
+title_bar = "off"
+
+# SCREENCAST TARGET
+[[window_rule]]
+match.is_cast_target = true
+border_width = 4
+border_color_focused = "#A1C9FFFF"
+border_color_unfocused = "#A1C9FFFF"
+
+# LAYER RULES
+[[layer_rule]]
+match.namespace = "^oozewalls$"
+blur = false

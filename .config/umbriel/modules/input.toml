@@ -1,0 +1,37 @@
+# MODULE: input
+
+# KEYBOARD
+[input.keyboard]
+layout = "us,es"
+options = "grp:alt_shift_toggle"
+repeat_rate = 25
+repeat_delay = 600
+numlock_toggle = false
+track_layout = "global"
+
+# FOCUS
+[input.focus]
+follows_mouse = "sloppy"
+hover_raises = true
+
+# TOUCHPAD
+[input.touchpad]
+tap = true
+tap_and_drag = true
+drag_lock = "sticky"
+natural_scroll = false
+disable_while_typing = true
+
+# MOUSE
+[input.mouse]
+natural_scroll = false
+sensitivity = 0.0
+
+[[input.device]]
+name = "epic-mouse-v1"
+sensitivity = -0.5
+
+# CURSOR
+[input.cursor]
+theme = "Bibata-Modern-Classic"
+size = 24

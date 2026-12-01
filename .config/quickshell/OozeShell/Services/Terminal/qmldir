@@ -1,0 +1,3 @@
+singleton TerminalConfig 1.0 TerminalConfig.qml
+singleton FastfetchConfig 1.0 FastfetchConfig.qml
+LogoTheme 1.0 LogoTheme.qml

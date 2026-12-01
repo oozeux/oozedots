@@ -1,0 +1,27 @@
+singleton WidgetRegistry 1.0 WidgetRegistry.qml
+singleton WidgetConfig 1.0 WidgetConfig.qml
+WidgetBase 1.0 WidgetBase.qml
+WidgetCard 1.0 WidgetCard.qml
+WidgetBorder 1.0 WidgetBorder.qml
+WidgetBlur 1.0 WidgetBlur.qml
+WidgetWindow 1.0 WidgetWindow.qml
+WidgetHost 1.0 WidgetHost.qml
+singleton WeatherService 1.0 weather/WeatherService.qml
+WeatherIcon 1.0 weather/WeatherIcon.qml
+CityBox 1.0 weather/CityBox.qml
+WeatherBadge 1.0 weather/WeatherBadge.qml
+WidgetText 1.0 WidgetText.qml
+FusedClock 1.0 clock/FusedClock.qml
+PixelEdge 1.0 clock/parts/PixelEdge.qml
+Sakura 1.0 clock/parts/Sakura.qml
+Sparkle 1.0 clock/parts/Sparkle.qml
+Petal 1.0 clock/parts/Petal.qml
+GlassFrame 1.0 clock/parts/GlassFrame.qml
+WidgetSkin 1.0 skins/WidgetSkin.qml
+RingGauge 1.0 sysinfo/RingGauge.qml
+AreaSpark 1.0 sysinfo/AreaSpark.qml
+SysInfoDesigns 1.0 sysinfo/SysInfoDesigns.qml
+ClockDesigns 1.0 clock/ClockDesigns.qml
+VisualizerSkinned 1.0 audiovisualizer/VisualizerSkinned.qml
+MprisWidget 1.0 mpris/MprisWidget.qml
+SlimeDrop 1.0 skins/SlimeDrop.qml

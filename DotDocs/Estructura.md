@@ -6,7 +6,7 @@ dotfiles/
 │   ├── alacritty/  cava/  dolphin/  fastfetch/  foot/  ghostty/  kitty/  nvim/  wezterm/  yazi/
 │   ├── hypr/             hyprland.lua + modules/ (appearance, hardware, input, rules, startup, system)
 │   ├── matugen/          config.toml, templates/, scripts/reload-waybar.sh
-│   ├── niri/  mango/     otros compositores
+│   ├── niri/  mango/  umbriel/ otros compositores
 │   ├── quickshell/OozeShell/    lo extrae el instalador
 │   ├── waybar/           configuraciones, waybar-launcher.sh, scripts/, themes/
 │   ├── rofi/  swaync/  swayosd/

@@ -1,0 +1,186 @@
+# MODULE: keybinds
+
+[keybinds]
+
+# APPLICATIONS
+"Mod+Return" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps open terminal", repeat = false }
+"Mod+E" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps open files", repeat = false }
+"Mod+B" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps open browser", repeat = false }
+"Mod+R" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- launcher toggle", repeat = false }
+"Mod+O" = { action = "spawn oozelogin-settings", repeat = false }
+"Mod+Alt+D" = { action = "spawn rofi -show drun", repeat = false }
+
+# SESSION
+"Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Mod+Shift+Escape" = { action = "session-quit", repeat = false }
+"Mod+Shift+P" = { action = "spawn setsid -f bash ~/.config/quickshell/OozeShell/Tools/ooze-launch.sh", repeat = false }
+"Mod+Shift+I" = { action = "cheatsheet-toggle", repeat = false }
+
+# WINDOWS
+"Mod+C" = { action = "window-close", repeat = false }
+"Mod+Shift+C" = { action = "window-kill", repeat = false }
+"Mod+V" = { action = "window-toggle-floating", repeat = false }
+"Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Shift+F" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+P" = { action = "window-toggle-pinned", repeat = false }
+"Mod+J" = { action = "layout-toggle-split", repeat = false }
+"Mod+Space" = { action = "window-focus-switch-floating", repeat = false }
+"Mod+Q" = { action = "spawn ~/.config/umbriel/scripts/coding-toggle.sh", repeat = false }
+"Mod+Tab" = { action = "overview-toggle", repeat = false }
+"Mod+Alt+O" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- overview toggle", repeat = false }
+
+# FOCUS
+"Mod+Left" = "window-focus-left"
+"Mod+Right" = "window-focus-right"
+"Mod+Up" = "window-focus-up"
+"Mod+Down" = "window-focus-down"
+"Mod+Ctrl+Tab" = { action = "output-focus-next", repeat = false }
+
+# MOVE
+"Mod+Shift+Left" = "column-move-left"
+"Mod+Shift+Right" = "column-move-right"
+"Mod+Shift+Up" = "window-move-up"
+"Mod+Shift+Down" = "window-move-down"
+"Mod+Comma" = "column-move-left"
+"Mod+Period" = "column-move-right"
+"Mod+Ctrl+Comma" = "window-consume-or-expel-left"
+"Mod+Ctrl+Period" = "window-consume-or-expel-right"
+"Mod+Ctrl+Shift+Left" = { action = "window-move-to-output-previous", repeat = false }
+"Mod+Ctrl+Shift+Right" = { action = "window-move-to-output-next", repeat = false }
+
+# SIZE
+"Mod+BracketLeft" = "window-modify-primary-extent -0.1"
+"Mod+BracketRight" = "window-modify-primary-extent +0.1"
+"Mod+Shift+BracketLeft" = "window-cycle-primary-extent-back"
+"Mod+Shift+BracketRight" = "window-cycle-primary-extent"
+"Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.05"
+"Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.05"
+
+# LAYOUT
+"Mod+K" = { action = "workspace-set-layout toggle", repeat = false }
+"Mod+Ctrl+1" = { action = "workspace-set-layout scrolling", repeat = false }
+"Mod+Ctrl+2" = { action = "workspace-set-layout dwindle", repeat = false }
+"Mod+Ctrl+3" = { action = "workspace-set-layout master", repeat = false }
+"Mod+Ctrl+4" = { action = "workspace-set-layout stacking", repeat = false }
+
+# TABS
+"Mod+Shift+K" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+Alt+Left" = "column-focus-tab-previous"
+"Mod+Alt+Right" = "column-focus-tab-next"
+"Mod+Alt+Shift+Left" = "column-move-tab-previous"
+"Mod+Alt+Shift+Right" = "column-move-tab-next"
+
+# STACKING REGIONS
+"Mod+Ctrl+Alt+Left" = { action = "window-set-region left", repeat = false }
+"Mod+Ctrl+Alt+Right" = { action = "window-set-region right", repeat = false }
+"Mod+Ctrl+Alt+Up" = { action = "window-set-region top", repeat = false }
+"Mod+Ctrl+Alt+Down" = { action = "window-set-region bottom", repeat = false }
+"Mod+Ctrl+Alt+Return" = { action = "window-clear-region", repeat = false }
+
+# WORKSPACES
+"Mod+1" = { action = "workspace-switch 1", repeat = false }
+"Mod+Shift+1" = { action = "window-move-to-workspace 1", repeat = false }
+"Mod+Alt+1" = { action = "window-move-to-workspace-silent 1", repeat = false }
+"Mod+2" = { action = "workspace-switch 2", repeat = false }
+"Mod+Shift+2" = { action = "window-move-to-workspace 2", repeat = false }
+"Mod+Alt+2" = { action = "window-move-to-workspace-silent 2", repeat = false }
+"Mod+3" = { action = "workspace-switch 3", repeat = false }
+"Mod+Shift+3" = { action = "window-move-to-workspace 3", repeat = false }
+"Mod+Alt+3" = { action = "window-move-to-workspace-silent 3", repeat = false }
+"Mod+4" = { action = "workspace-switch 4", repeat = false }
+"Mod+Shift+4" = { action = "window-move-to-workspace 4", repeat = false }
+"Mod+Alt+4" = { action = "window-move-to-workspace-silent 4", repeat = false }
+"Mod+5" = { action = "workspace-switch 5", repeat = false }
+"Mod+Shift+5" = { action = "window-move-to-workspace 5", repeat = false }
+"Mod+Alt+5" = { action = "window-move-to-workspace-silent 5", repeat = false }
+"Mod+6" = { action = "workspace-switch 6", repeat = false }
+"Mod+Shift+6" = { action = "window-move-to-workspace 6", repeat = false }
+"Mod+Alt+6" = { action = "window-move-to-workspace-silent 6", repeat = false }
+"Mod+7" = { action = "workspace-switch 7", repeat = false }
+"Mod+Shift+7" = { action = "window-move-to-workspace 7", repeat = false }
+"Mod+Alt+7" = { action = "window-move-to-workspace-silent 7", repeat = false }
+"Mod+8" = { action = "workspace-switch 8", repeat = false }
+"Mod+Shift+8" = { action = "window-move-to-workspace 8", repeat = false }
+"Mod+Alt+8" = { action = "window-move-to-workspace-silent 8", repeat = false }
+"Mod+9" = { action = "workspace-switch 9", repeat = false }
+"Mod+Shift+9" = { action = "window-move-to-workspace 9", repeat = false }
+"Mod+Alt+9" = { action = "window-move-to-workspace-silent 9", repeat = false }
+"Mod+0" = { action = "workspace-switch 10", repeat = false }
+"Mod+Shift+0" = { action = "window-move-to-workspace 10", repeat = false }
+"Mod+Alt+0" = { action = "window-move-to-workspace-silent 10", repeat = false }
+"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }
+"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }
+"Mod+Ctrl+Up" = { action = "workspace-previous", repeat = false }
+"Mod+Ctrl+Down" = { action = "workspace-next", repeat = false }
+
+# SCRATCHPAD
+"Mod+S" = "scratchpad-toggle"
+"Mod+Shift+S" = { action = "window-move-to-scratchpad", repeat = false }
+"Mod+Ctrl+S" = { action = "window-restore-from-scratchpad", repeat = false }
+"Mod+X" = { action = "window-minimize", repeat = false }
+"Mod+Shift+X" = { action = "window-restore-minimized", repeat = false }
+"Mod+Alt+X" = { action = "workspace-toggle-show-desktop", repeat = false }
+
+# SCREENCAST
+"Mod+Alt+P" = { action = "submap screencast", repeat = false }
+"submap[screencast],W" = { action = "screencast-set-window", submap = "reset" }
+"submap[screencast],O" = { action = "screencast-set-output", submap = "reset" }
+"submap[screencast],F" = { action = "screencast-follow-window", submap = "reset" }
+"submap[screencast],G" = { action = "screencast-follow-output", submap = "reset" }
+"submap[screencast],S" = { action = "screencast-follow-stop", submap = "reset" }
+"submap[screencast],C" = { action = "screencast-clear", submap = "reset" }
+"submap[screencast],Escape" = "submap reset"
+
+# SCREENSHOTS
+"Print" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- screenshot fullSave", repeat = false }
+"Mod+Print" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- screenshot areaEdit", repeat = false }
+"Mod+Shift+Print" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- screenshot areaSave", repeat = false }
+"Mod+F9" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- record toggleScreen", repeat = false }
+
+# OOZESHELL
+"Mod+W" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- toggleWalls handle", repeat = false }
+"Mod+L" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- monitor togglePicker", repeat = false }
+"Mod+I" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- keybinds toggle", repeat = false }
+"Mod+G" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- lang togglePicker", repeat = false }
+"Mod+H" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- appearance toggle", repeat = false }
+"Mod+N" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- notify toggle", repeat = false }
+"Mod+Shift+M" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- powermenu toggle", repeat = false }
+"Mod+Shift+L" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- settings toggle", repeat = false }
+"Mod+Shift+Q" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- lock lock", repeat = false }
+"Mod+U" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- nixsearch toggle", repeat = false }
+"Mod+D" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- clipboard toggle", repeat = false }
+"Mod+Shift+Y" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- performance toggle", repeat = false }
+"Mod+Shift+B" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- quickbar toggle", repeat = false }
+"Mod+Alt+C" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- caffeine toggle", repeat = false }
+"Mod+Alt+N" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- network toggle", repeat = false }
+"Mod+Alt+B" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- bluetooth toggle", repeat = false }
+"Mod+A" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio toggle", repeat = false }
+"Mod+Alt+M" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- mpris toggle", repeat = false }
+"Mod+Alt+T" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- theme toggle", repeat = false }
+"Mod+Ctrl+M" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- sysmon toggle", repeat = false }
+"Mod+F1" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- agent toggle", repeat = false }
+"Mod+F2" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- equalizer toggle", repeat = false }
+"Mod+T" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- dashboard toggle performance", repeat = false }
+"Mod+Alt+F" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- dashboard toggle focus", repeat = false }
+"Mod+Y" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- nightlight toggle", repeat = false }
+"Mod+M" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- menu toggle", repeat = false }
+"Mod+Shift+U" = { action = "spawn ~/nix-home/installer/toggle.sh", repeat = false }
+
+# AUDIO
+"XF86AudioRaiseVolume" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio raise", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio lower", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio mute", allow_when_locked = true, repeat = false }
+"XF86AudioMicMute" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio micToggle", allow_when_locked = true, repeat = false }
+"Shift+XF86AudioRaiseVolume" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio micRaise", allow_when_locked = true }
+"Shift+XF86AudioLowerVolume" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- audio micLower", allow_when_locked = true }
+
+# BRIGHTNESS
+"XF86MonBrightnessUp" = { action = "spawn brightnessctl -e4 -n2 set 5%+", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn brightnessctl -e4 -n2 set 5%-", allow_when_locked = true }
+
+# MEDIA
+"XF86AudioNext" = { action = "spawn playerctl next", allow_when_locked = true, repeat = false }
+"XF86AudioPrev" = { action = "spawn playerctl previous", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn playerctl play-pause", allow_when_locked = true, repeat = false }
+"XF86AudioPause" = { action = "spawn playerctl play-pause", allow_when_locked = true, repeat = false }

@@ -131,19 +131,29 @@ case "$SOURCE" in
 esac
 
 # ── MÁRGENES Y TAMAÑO ──
+supports_pad_bottom() {
+    fastfetch --config none --logo-type none --logo-padding-bottom 0 --structure Break >/dev/null 2>&1
+}
+
 LAYOUT_ARGS=()
 if [[ "$SOURCE" != "none" ]]; then
     if [[ "$MARGINS" == "true" ]]; then
-        for side in Top Bottom Left Right; do
+        for side in Top Left Right; do
             value="${CFG[fastfetchPad$side]-}"
             if is_uint "$value"; then
                 LAYOUT_ARGS+=("--logo-padding-${side,,}" "$value")
             fi
         done
+        value="${CFG[fastfetchPadBottom]-}"
+        if [[ "$POSITION" == "top" ]] && is_uint "$value" && [[ "$value" -gt 0 ]] && supports_pad_bottom; then
+            LAYOUT_ARGS+=(--logo-padding-bottom "$value")
+        fi
     fi
     if [[ "$SOURCE" == "images" ]]; then
         is_uint "$LOGO_W" && [[ "$LOGO_W" -gt 0 ]] && LAYOUT_ARGS+=(--logo-width "$LOGO_W")
         is_uint "$LOGO_H" && [[ "$LOGO_H" -gt 0 ]] && LAYOUT_ARGS+=(--logo-height "$LOGO_H")
+    else
+        LAYOUT_ARGS+=(--logo-width 0)
     fi
     case "$POSITION" in
         auto|left|top|right) LAYOUT_ARGS+=(--logo-position "$POSITION") ;;

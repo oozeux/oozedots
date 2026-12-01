@@ -1,0 +1,6 @@
+singleton AudioBgConfig 1.0 AudioBgConfig.qml
+singleton AudioBgService 1.0 AudioBgService.qml
+AudioBgHost 1.0 AudioBgHost.qml
+AudioBgWindow 1.0 AudioBgWindow.qml
+AudioBgStage 1.0 AudioBgStage.qml
+AudioBgRadial 1.0 AudioBgRadial.qml

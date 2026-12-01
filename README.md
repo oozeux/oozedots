@@ -87,6 +87,16 @@ Borra solo enlaces que apunten a este repositorio. Los respaldos (`*.bak-<fecha>
 
 ---
 
+## OozeLogin
+
+Greeter para greetd hecho con Quickshell, con ventana de configuración propia y conexión opcional con OozeShell. Funciona en NixOS y en Arch Linux desde el mismo repositorio.
+
+Si lo quieres probar en ArchLinux revisa la instalacion desde: [OozeLogin](https://github.com/oozeux/oozelogin).
+
+Para NixOS la instalacion ya esta dentro de los dotfiles de NixOS en [Nix-Home](https://github.com/oozeux/nix-home) de igual manera se puede instalar con flakes, ver la instalacion en [OozeLogin](https://github.com/oozeux/oozelogin).
+
+---
+
 ## Problemas frecuentes
 
 Primer paso: ejecutar el programa desde una terminal y leer el error.
