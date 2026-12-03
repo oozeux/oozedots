@@ -717,7 +717,7 @@ refresh_oozewalls() {
   pkill -f "$live_re" >/dev/null 2>&1 || true
   if [ -n "${WAYLAND_DISPLAY:-}" ]; then
     sleep 1
-    PATH="$HOME/.local/bin:$PATH" setsid -f "$bin" restore >/dev/null 2>&1 || true
+    PATH="$HOME/.local/bin:$PATH" setsid -f "$bin" restore </dev/null >/dev/null 2>&1 || true
     ui_ok "Fondo reiniciado con el OozeWalls nuevo"
   else
     ui_info "Hay procesos de OozeWalls de la versión anterior; se renuevan al reaplicar el fondo o al reiniciar la sesión."
@@ -1757,7 +1757,7 @@ if $INSTALL_LEGACY; then
   config_items+=("swaync" "swayosd")
 fi
 
-for wm in niri mango; do
+for wm in niri mango umbriel; do
   if [ -e "$DOTFILES/.config/$wm" ]; then config_items+=("$wm"); fi
 done
 

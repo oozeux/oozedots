@@ -1189,7 +1189,7 @@ link_configs() {
     return 0
   fi
   if $INSTALL_LEGACY; then items+=("swaync" "swayosd"); fi
-  for wm in niri mango; do
+  for wm in niri mango umbriel; do
     if [ -e "$DOTFILES/.config/$wm" ]; then items+=("$wm"); fi
   done
 
@@ -1320,7 +1320,7 @@ refresh_oozewalls() {
   pkill -f "$live_re" >/dev/null 2>&1 || true
   if [ -n "${WAYLAND_DISPLAY:-}" ]; then
     sleep 1
-    PATH="$HOME/.local/bin:$PATH" setsid -f "$bin" restore >/dev/null 2>&1 || true
+    PATH="$HOME/.local/bin:$PATH" setsid -f "$bin" restore </dev/null >/dev/null 2>&1 || true
     ui_ok "Fondo reiniciado con el OozeWalls nuevo"
   else
     ui_info "Hay procesos de OozeWalls de la versión anterior; se renuevan al reaplicar el fondo o al reiniciar la sesión."
@@ -1431,8 +1431,8 @@ restart_shell() {
   fi
   if ask_yes_no "¿Recargar Hyprland y reiniciar OozeShell ahora?" n \
     "Cierra y vuelve a abrir el shell; tus ventanas no se tocan."; then
-    if command -v hyprctl >/dev/null 2>&1; then hyprctl reload >/dev/null 2>&1 || true; fi
-    setsid -f bash "$launch" >/dev/null 2>&1
+    if command -v hyprctl >/dev/null 2>&1; then timeout 15 hyprctl reload </dev/null >/dev/null 2>&1 || true; fi
+    setsid -f bash "$launch" </dev/null >/dev/null 2>&1
     ui_ok "OozeShell se está reiniciando"
   else
     echo

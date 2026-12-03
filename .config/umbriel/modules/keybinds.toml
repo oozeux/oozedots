@@ -161,6 +161,7 @@
 "Mod+Ctrl+M" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- sysmon toggle", repeat = false }
 "Mod+F1" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- agent toggle", repeat = false }
 "Mod+F2" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- equalizer toggle", repeat = false }
+"Mod+F3" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- appimages toggle", repeat = false }
 "Mod+T" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- dashboard toggle performance", repeat = false }
 "Mod+Alt+F" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- dashboard toggle focus", repeat = false }
 "Mod+Y" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- nightlight toggle", repeat = false }

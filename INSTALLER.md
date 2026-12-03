@@ -237,7 +237,7 @@ instala ningún paquete**.
 
 Cada nombre de `config_items` se enlaza desde `~/dotfiles/.config/<nombre>` a
 `~/.config/<nombre>`. Enlaces extra: `.zshrc`, `random-fastfetch`, la carpeta de
-temas de Vesktop, `nix-rofi` (solo fuera de Arch) y `niri` / `mango` si sus
+temas de Vesktop, `nix-rofi` (solo fuera de Arch) y `niri` / `mango` / `umbriel` si sus
 carpetas existen en el repositorio. El comportamiento cuando el destino ya
 existe es el de la tabla del README.
 
@@ -323,7 +323,7 @@ los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuest
 | `aria2` | Opcional. Acelera las descargas de fondos en línea. Sin él se usa `curl`. |
 | `libsecret` + un llavero | Opcional. Guarda las claves de API de los agentes de IA en tu llavero. Sin ellos van a un archivo cifrado. |
 | `nvidia-utils` | Viene con tu driver de NVIDIA y aporta `nvidia-smi` para las estadísticas de la GPU. Instalarlo aquí podría chocar con paquetes de drivers antiguos. |
-| `niri`, `mango` | Compositores alternativos. OozeShell los detecta si los instalas tú. |
+| `niri`, `mango`, `umbriel` | Compositores alternativos. OozeShell los detecta si los instalas tú. |
 | `nix`, `nix-search`, `nixd`, `nixfmt` | Herramientas de Nix. No tienen sentido en Arch, donde la búsqueda de paquetes usa pacman + AUR. |
 | `claude`, `gemini`, `codex`, `ollama` | Motores opcionales para los agentes de IA. Instala los que uses. |
 

@@ -355,6 +355,9 @@ hl.bind(mainMod .. "+ F1", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshe
 -- Ecualize Toggle
 hl.bind(mainMod .. "+ F2", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- equalizer toggle"))
 
+-- AppImage Installer
+hl.bind(mainMod .. "+ F3", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- appimages toggle"))
+
 -- Record FullScreen Toggle
 hl.bind(mainMod .. "+ F9", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call record toggleScreen"))
 

@@ -8,9 +8,8 @@ Nix, porque esos nombres cambian entre canales y overlays.
 
 Puedes usar directamente estos dos repositorios, que ya traen todo resuelto:
 
-- Configuración del sistema lista para usar: https://github.com/shizukutakahashi55-del/nix-home
-- Dotfiles de usuario listos para OozeShell: https://github.com/shizukutakahashi55-del/oozedots
-
+- Configuración del sistema lista para usar: https://github.com/oozeux/nix-home
+- Dotfiles de usuario listos para OozeShell: https://github.com/oozeux/oozedots
 ## Cómo está ordenada esta lista
 
 1. [Base](#1-base): lo mínimo para que el escritorio arranque.

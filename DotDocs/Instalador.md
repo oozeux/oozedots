@@ -58,7 +58,7 @@ Todo apunta a `~/dotfiles/.config`.
 | --- | --- | --- |
 | `alacritty` `cava` `dolphin` `fastfetch` `foot` `ghostty` `hypr` `kitty` `matugen` `nvim` `quickshell` `rofi` `wezterm` `yazi` `waybar` `starship.toml` `.zshrc` | `swaync` `swayosd` | `~/.local/bin/nix-rofi` |
 
-También `niri`, `mango` (si existen) y `VK-Th/themes` → `~/.config/vesktop/themes`.
+También `niri`, `mango`, `umbriel` (si existen) y `VK-Th/themes` → `~/.config/vesktop/themes`.
 
 | Situación en el destino | Resultado |
 | --- | --- |

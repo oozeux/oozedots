@@ -68,22 +68,12 @@ cd ~/dotfiles
 
 ## Desinstalar
 
-Quitar un enlace simbólico no borra el repositorio. Comprueba a dónde apunta cada uno (`readlink -f ~/.config/hypr`) y luego:
-
 ```bash
-rm ~/.config/{alacritty,cava,dolphin,fastfetch,foot,ghostty,hypr,kitty,matugen,nvim,quickshell,wezterm,yazi,waybar,rofi,starship.toml} \
-   ~/.config/vesktop/themes ~/.zshrc
-rm -f ~/.config/{swaync,swayosd,niri,mango} ~/.local/bin/nix-rofi
+cd ~/dotfiles
+./uninstall-oozedots.sh
 ```
 
-Si instalaste OozeWalls:
-
-```bash
-rm -f ~/.local/bin/{oozewalls,oozewalls-gui,oozewalls-live}
-rm -rf ~/.local/share/oozewalls
-```
-
-Borra solo enlaces que apunten a este repositorio. Los respaldos (`*.bak-<fecha>`) no se tocan; para restaurar uno, renómbralo.
+Quita solo los enlaces simbólicos que apunten a `~/dotfiles`; no borra el repositorio ni los respaldos `*.bak-<fecha>`. Opciones: `--dry-run` muestra el plan sin cambiar nada, `--restore` recupera el respaldo más reciente de cada enlace, `--oozewalls` elimina también OozeWalls y `-y` no pregunta.
 
 ---
 

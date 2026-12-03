@@ -15,6 +15,7 @@ dotfiles/
 ├── DotDocs/              documentación detallada
 ├── install-oozedots.sh   instalador
 ├── update-oozedots.sh    actualizador
+├── uninstall-oozedots.sh desinstalador
 ├── INSTALLER.md          instalador, bloque por bloque
 ├── UPDATING.md           guía del actualizador
 ├── NixOSInstallation.md  dependencias para NixOS

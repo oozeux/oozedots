@@ -279,6 +279,11 @@ binds {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- equalizer toggle";
     }
 
+    // AppImage Installer
+    Mod+F3 {
+        spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- appimages toggle";
+    }
+
     // Dashboard Performance Toggle
     Mod+T {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- dashboard toggle performance";
