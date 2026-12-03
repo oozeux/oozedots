@@ -38,8 +38,8 @@ hl.on("hyprland.start", function()
     )
 
     -- Polkit authentication agent
-    hl.exec_cmd(
-        "systemctl --user start hyprpolkitagent"
-    )
+    -- hl.exec_cmd(
+    --     "systemctl --user start hyprpolkitagent"
+    -- )
 
 end)
