@@ -23,8 +23,8 @@ Guía oficial: <https://wiki.cachyos.org/configuration/easy_anti_cheat/>. Esta p
 ## Uso
 
 ```bash
-bash ~/dotfiles/cachyeac.sh        # continúa donde quedó
-bash ~/dotfiles/cachyeac.sh -p2    # empieza en el paso 2
+ ~/dotfiles/cachyeac.sh        # continúa donde quedó
+ ~/dotfiles/cachyeac.sh -p2    # empieza en el paso 2
 cachyeac --status                  # estado del sistema y paso guardado
 cachyeac --dry-run -p1             # simula sin cambiar nada
 ```
@@ -43,14 +43,3 @@ play-fortnite
 
 El comando solo existe en CachyOS. El instalador enlaza `cachyos-eac.zsh` en `~/.config/zsh/` si respondes que sí a la pregunta de Easy Anti-Cheat, y el `.zshrc` común lo carga si existe. En otros sistemas no hay nada que cargar.
 
-## Qué vigilar o conviene cambiar
-
-| Dónde | Estado | Por qué |
-| --- | --- | --- |
-| `in_eac_boot` (`cachyeac.sh`) y `_eac_booted` (`cachyos-eac.zsh`) | Vigilar | Detectan EAC por `lockdown=integrity` y `module.sig_enforce=1` en `/proc/cmdline`. Es la misma comprobación en dos sitios: si CachyOS cambia esas opciones, cambia ambos. |
-| `sbctl_keys_ready` | Vigilar | Busca el texto `sbctl is installed` en `sbctl status`. Si cambia, el script pedirá Setup Mode aunque ya uses `sbctl`. |
-| `MIN_SETTINGS` | Vigilar | Copia el mínimo de la guía (1.4.4). Súbelo si la guía lo sube. |
-| `_fortnite_launcher` | Conviene cambiar | Los nombres de comando (`heroic`, `epic-games-launcher-preview`, `epicgameslauncher`) son una suposición. Comprueba cuál usas y fíjalo con `FORTNITE_LAUNCHER`. |
-| Reinicios | Vigilar | `reboot_firmware` y el paso 5 solo se ejecutan tras confirmar. No les pongas un valor automático. |
-| `eac_opted_in` (`update-oozedots.sh`) | Vigilar | El actualizador solo repara los enlaces de EAC si ya existe alguno de los dos. Quien nunca aceptó la pregunta no recibe nada. |
-| `is_cachyos` | Vigilar | Está copiada en el instalador y en el actualizador; si cambias una, cambia la otra. |

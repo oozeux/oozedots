@@ -141,18 +141,3 @@ Con `-y`, los paquetes del AUR se omiten. Ejecuta tú mismo `paru -Sua --devel` 
 
 **Hyprland es anterior a la 0.55**
 La configuración Lua necesita Hyprland 0.55 o superior. Haz una actualización del sistema con `--system`.
-
-## Qué vigilar o conviene cambiar
-
-Las funciones comunes con el instalador (`BASE`, `config_items`, `check_hyprland`, `migrate_ipc_binds`, `tachidesk`) están en [INSTALLER.md](INSTALLER.md#qué-vigilar-o-conviene-cambiar). Estas son propias del actualizador:
-
-| Función | Estado | Por qué |
-| --- | --- | --- |
-| `nothing_to_do` y el bloque `--check` de `main` | Vigilar | Deciden si hay algo que hacer y repiten las mismas condiciones. Si añades algo que pueda cambiar (otro zip, otra comprobación), súmalo en los dos sitios o el actualizador dirá «Ya está todo al día» sin mirarlo. |
-| `unstash_local` | Vigilar | Es el único punto con `git reset --hard`. Es seguro porque `git stash pop` conserva el stash cuando hay conflicto, así que tus cambios siguen ahí. Si lo cambias por otra forma de reaplicarlos, revisa que el stash no se borre antes de tiempo. |
-| `save_autogen` y `restore_autogen` | Vigilar | Dependen de la ruta `.config/hypr/modules/appearance/autogen` y de las marcas `skip-worktree` que pone el instalador. Si cambia la ruta, cámbiala en los dos scripts. |
-| `qt_version` | Conviene cambiar | Solo consulta `qt6-base` con pacman. En NixOS `qt_changed` nunca es verdadero y el núcleo nativo solo se recompila cuando cambia el shell. Sería mejor leer la versión de Qt con la que se compiló y compararla con la de `quickshell`. |
-| `update_packages` y `link_configs` | Vigilar | Leen sus listas del instalador por su formato exacto. Si no las encuentran, avisan y omiten la revisión. |
-| `quick_arch` | Vigilar | Repite la condición de `detect_distro` (existe `/etc/arch-release` y `pacman`) para saber, antes del menú, si ofrecer la opción del sistema y cuántas fases mostrar. Si cambias una, cambia la otra. |
-| `show_menu` | Vigilar | Interpreta la elección por el principio de su texto. Si cambias el texto de una opción, cambia también su `case`. |
-| Bloque `# ── Interfaz ──` | Vigilar | Copia literal del instalador (ver [INSTALLER.md](INSTALLER.md#qué-vigilar-o-conviene-cambiar)). Los cambios van en los dos scripts. |
