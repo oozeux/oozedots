@@ -64,6 +64,8 @@ targets+=(
   "$HOME/.local/bin/random-fastfetch"
   "$HOME/.local/bin/nix-rofi"
   "$HOME/.local/bin/oozeshell"
+  "$HOME/.local/bin/cachyeac"
+  "$HOME/.config/zsh/cachyos-eac.zsh"
 )
 
 if $DRY_RUN; then

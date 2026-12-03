@@ -11,6 +11,7 @@ añadir un paquete.
 ## Índice
 
 1. [Visión general](#visión-general)
+   - [Qué se instala según el sistema](#qué-se-instala-según-el-sistema)
 2. [Reglas que se cumplen siempre](#reglas-que-se-cumplen-siempre)
 3. [Opciones de línea de comandos](#opciones-de-línea-de-comandos)
 4. [Etapa 1 — Preparación](#etapa-1--preparación)
@@ -52,6 +53,22 @@ El script se ejecuta de arriba abajo en seis etapas:
 * Un paquete que falla no detiene la instalación: se anota en una lista y se muestra en el resumen final.
 * **En Arch solo se instalan aplicaciones, terminales y lo necesario para compilar** (el núcleo nativo de OozeShell y OozeWalls). No se instala ninguna app de NixOS ni ningún paquete de Nix, y nunca se llama a `nix-shell`.
 * `nix-shell` solo se usa en la rama de otras distribuciones (NixOS).
+
+---
+
+## Qué se instala según el sistema
+
+Hay un solo `.zshrc` para todos los sistemas. Carga `~/.config/zsh/cachyos-eac.zsh` solo si ese archivo existe, y ese archivo solo existe si el instalador lo enlazó. Por eso no hace falta una variante de `.zshrc` para CachyOS.
+
+| Elemento | NixOS / otra | Arch | CachyOS |
+| --- | --- | --- | --- |
+| Paquetes (pacman / AUR) | No | Sí | Sí |
+| `NixOSInstallation.md` (lista de dependencias) | Sí | No | No |
+| `nix-rofi` | Sí | No | No |
+| `.zshrc` y enlaces de `~/.config` | Sí | Sí | Sí |
+| `cachyeac` y `play-fortnite` | No | No | Solo si aceptas la pregunta de EAC |
+
+La pregunta de EAC aparece solo si se cumplen las tres condiciones: respondes que es Arch, `is_cachyos` es verdadera y existen `cachyeac.sh` y `cachyos-eac.zsh` en los dotfiles. Aunque no se enlace, `cachyos-eac.zsh` se auto-protege: si no es CachyOS, no define nada.
 
 ---
 
@@ -139,8 +156,8 @@ en secciones numeradas (5 en Arch, 4 en otras distribuciones).
 | --- | --- | --- |
 | *(previa)* | «¿Estás instalando en Arch Linux?». La sugerencia sale de si existen `/etc/arch-release` y `pacman`. Si dices que sí pero no los encuentra, avisa y pregunta si continúas. | `IS_ARCH` |
 | **1. Sistema** | Arch: instalar `paru` (solo si no hay ayudante de AUR) y actualizar todo el sistema. Otras: ofrece un `nix-shell` temporal si falta `unzip`. | `OPT_PARU`, `OPT_UPDATE` |
-| **2. Escritorio** | Arch: qué terminal, activar servicios y Waybar. Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERM_CHOICE`, `OPT_SERVICES`, `OPT_WAYBAR`, `INSTALL_LEGACY` |
-| **3. Extras y hardware** *(solo Arch)* | Paquete de extras, Suwayomi (y si se arranca al terminar) y variables de NVIDIA. | `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA` |
+| **2. Escritorio** | Arch: qué terminal, activar servicios, Waybar y OozeLogin (descarga e instala `github.com/oozeux/oozelogin` y activa `greetd`; reemplaza tu gestor de sesión). Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERM_CHOICE`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_OOZELOGIN`, `INSTALL_LEGACY` |
+| **3. Extras y hardware** *(solo Arch)* | Paquete de extras, Suwayomi (y si se arranca al terminar), variables de NVIDIA y, **solo en CachyOS**, enlazar `cachyeac` y `play-fortnite` (ver [EAC-CACHYOS.md](EAC-CACHYOS.md)). | `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA`, `OPT_CACHYEAC` |
 | **4. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
 | **5. Archivos existentes** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo, o conservar la tuya. | `CONFLICT_POLICY` |
 
@@ -237,7 +254,7 @@ instala ningún paquete**.
 
 Cada nombre de `config_items` se enlaza desde `~/dotfiles/.config/<nombre>` a
 `~/.config/<nombre>`. Enlaces extra: `.zshrc`, `random-fastfetch`, la carpeta de
-temas de Vesktop, `nix-rofi` (solo fuera de Arch) y `niri` / `mango` / `umbriel` si sus
+temas de Vesktop, `nix-rofi` (solo fuera de Arch), `cachyeac` y `cachyos-eac.zsh` (solo CachyOS y si aceptas EAC) y `niri` / `mango` / `umbriel` si sus
 carpetas existen en el repositorio. El comportamiento cuando el destino ya
 existe es el de la tabla del README.
 
@@ -343,6 +360,8 @@ los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuest
 | `~/.config/hypr/modules/system/env.lua` (+ `.bak-<fecha>`) | Arch, y núcleo nativo. |
 | `~/.local/bin/oozeshell`, `oozewalls`, `oozewalls-gui`, `oozewalls-live`, `random-fastfetch` | Enlaces y compilaciones. |
 | `~/.local/share/applications/oozewalls-gui.desktop` y su icono | Si compilas OozeWalls. |
+| `~/.local/bin/cachyeac` y `~/.config/zsh/cachyos-eac.zsh` | Solo en CachyOS y si aceptas la pregunta de Easy Anti-Cheat. |
+| `~/.local/share/oozeshell/oozelogin` | Solo si aceptas OozeLogin (copia del repositorio). |
 | `/usr/local/bin/tachidesk` y `~/.config/systemd/user/tachidesk.service` | Solo si instalas Suwayomi. |
 | `~/dotfiles/SuwayomiSetup.md` | Solo si omites Suwayomi. |
 | `~/dotfiles/NixOSInstallation.md` | Rama de otras distribuciones, solo si el archivo no existe. |
@@ -368,6 +387,10 @@ Cada fila dice si el código **debe mantenerse vigilado** (funciona, pero otra p
 | Forzado de `LC_ALL=C.UTF-8` | Vigilar | Se aplica solo si tu locale no es UTF-8, para que los marcos y el ancho de los botones salgan bien. Si tu sistema no tiene esa locale, genera una UTF-8 en vez de quitar la línea. |
 | Rutas dentro de los zips | Vigilar | Los scripts dan por hecho `Tools/build-native.sh`, `native/shell.nix`, `Tools/fonts/99-oozeshell-pixel.conf`, `Tools/oozeshell`, `Tools/ooze-launch.sh` y, en OozeWalls, `install.sh` y `Cargo.toml`. Si renombras algo de eso, la mayoría de los pasos se omiten con un aviso, y si falta `install.sh` en OozeWalls se anota en `FAILED`. Un OozeShell sin `shell.qml` se rechaza y se restaura el anterior. |
 | `oozeshell_tools`, `oozeshell_services` | Conviene cambiar | Las rutas alternativas (`tools`, y `Services` en la raíz) solo existen para zips antiguos. Cuando ya no los soportes, déjalas fijas. |
+| `ensure_rust` | Vigilar | Depende de los nombres de paquete `rust` y `rustup` de Arch y de que `cargo --version` funcione (un `cargo` de rustup sin toolchain pasa `command -v` pero no compila). Está duplicada en ambos scripts. |
+| `install_oozelogin` | Vigilar | Llama al `install.sh` de OozeLogin con `--compositor`, `--layouts`, `--sync` y `--enable`. Si ese repositorio cambia sus opciones, falla aquí. `--enable` pisa el gestor de sesión actual. |
+| `detect_layouts` | Vigilar | Lee `localectl status`; con otra pila de teclado cae en `us`. |
+| `is_cachyos` | Vigilar | Compara `ID=cachyos` de `/etc/os-release`. Una derivada con otro `ID` no verá la pregunta de EAC. |
 | `DOTFILES="$HOME/dotfiles"` | Vigilar | Está fijo en los dos scripts, en la detección de instalación existente y en los textos. Cambiar la carpeta rompería las instalaciones actuales, cuyos enlaces apuntan a `~/dotfiles`. Por eso OozeDots conserva esa ruta. |
 
 Comprobar que el texto de respaldo coincide con el archivo del repositorio (sin salida = idénticos):

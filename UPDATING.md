@@ -46,7 +46,7 @@ bash ~/dotfiles/update-oozedots.sh --check
    - Variantes que falten (`quickshell`, `awww`, `wl-clipboard`, `cliphist`).
    - Refresco del comando `tachidesk`, si lo tienes.
 4. **OozeShell.** Extrae `OozeShell.zip` si cambió y recompila el núcleo nativo si cambió OozeShell o Qt.
-5. **Enlaces y permisos.** Revisa los enlaces simbólicos, da permisos de ejecución, migra las llamadas IPC antiguas de tus atajos y actualiza el respaldo de fuentes (fontconfig).
+5. **Enlaces y permisos.** Revisa los enlaces simbólicos (en CachyOS, también los de EAC si ya los habías aceptado), da permisos de ejecución, migra las llamadas IPC antiguas de tus atajos y actualiza el respaldo de fuentes (fontconfig).
 6. **Entorno.** Reaplica los cambios de `env.lua` y, si `OozeWalls.zip` cambió y ya tenías OozeWalls instalado, vuelve a extraerlo y compilarlo.
 7. **Resumen y reinicio.** Lista lo que no se completó y ofrece reiniciar OozeShell.
 

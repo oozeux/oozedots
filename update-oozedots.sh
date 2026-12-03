@@ -1154,6 +1154,14 @@ update_native() {
 }
 
 # ── Enlaces y permisos ──
+is_cachyos() {
+  [ -r /etc/os-release ] && (. /etc/os-release && [ "${ID:-}" = "cachyos" ])
+}
+
+eac_opted_in() {
+  [ -L "$HOME/.local/bin/cachyeac" ] || [ -L "$HOME/.config/zsh/cachyos-eac.zsh" ]
+}
+
 create_symlink() {
   local source="$1" target="$2"
 
@@ -1200,6 +1208,10 @@ link_configs() {
   create_symlink "$DOTFILES/.config/VK-Th/themes" "$HOME/.config/vesktop/themes"
   create_symlink "$DOTFILES/.zshrc" "$HOME/.zshrc"
   create_symlink "$DOTFILES/random-fastfetch" "$HOME/.local/bin/random-fastfetch"
+  if is_cachyos && eac_opted_in && [ -f "$DOTFILES/cachyeac.sh" ] && [ -f "$DOTFILES/cachyos-eac.zsh" ]; then
+    create_symlink "$DOTFILES/cachyos-eac.zsh" "$HOME/.config/zsh/cachyos-eac.zsh"
+    create_symlink "$DOTFILES/cachyeac.sh" "$HOME/.local/bin/cachyeac"
+  fi
   if ! $IS_ARCH; then
     create_symlink "$DOTFILES/nix-rofi" "$HOME/.local/bin/nix-rofi"
   fi
@@ -1217,6 +1229,7 @@ link_configs() {
 
 fix_permissions() {
   if [ -f "$DOTFILES/random-fastfetch" ]; then chmod +x "$DOTFILES/random-fastfetch"; fi
+  if [ -f "$DOTFILES/cachyeac.sh" ]; then chmod +x "$DOTFILES/cachyeac.sh"; fi
   if ! $IS_ARCH && [ -f "$DOTFILES/nix-rofi" ]; then chmod +x "$DOTFILES/nix-rofi"; fi
   find "$DOTFILES/.config" -type f \( -name '*.sh' -o -name '*.py' \) \
     -not -path '*/native/*/build/*' ! -perm -u+x -exec chmod +x {} + 2>/dev/null || true
@@ -1327,6 +1340,38 @@ refresh_oozewalls() {
   fi
 }
 
+# ── Rust ──
+cargo_works() {
+  command -v cargo >/dev/null 2>&1 && cargo --version >/dev/null 2>&1
+}
+
+ensure_rust() {
+  case ":$PATH:" in
+    *":$HOME/.cargo/bin:"*) ;;
+    *) export PATH="$HOME/.cargo/bin:$PATH" ;;
+  esac
+  if cargo_works; then
+    ui_ok "Rust listo: $(cargo --version)"
+    return 0
+  fi
+  if command -v rustup >/dev/null 2>&1; then
+    ui_task "rustup está instalado pero sin toolchain: descargando la estable"
+    rustup default stable || return 1
+  elif sudo pacman -S --needed --noconfirm rust; then
+    :
+  elif sudo pacman -S --needed --noconfirm rustup && rustup default stable; then
+    :
+  else
+    return 1
+  fi
+  hash -r
+  if cargo_works; then
+    ui_ok "Rust listo: $(cargo --version)"
+    return 0
+  fi
+  return 1
+}
+
 # ── Partes opcionales ──
 update_oozewalls() {
   local dir ok=false
@@ -1347,9 +1392,14 @@ update_oozewalls() {
   fi
 
   if $IS_ARCH; then
-    install_pkgs pkgconf mpv wayland libxkbcommon mesa libglvnd fontconfig freetype2 \
+    install_pkgs base-devel pkgconf mpv wayland libxkbcommon mesa libglvnd fontconfig freetype2 \
       libx11 libxcursor libxrandr libxi xdg-desktop-portal xdg-desktop-portal-gtk
-    if ! command -v cargo >/dev/null 2>&1; then install_pkgs rust; fi
+    if ! ensure_rust; then
+      ui_warn "No se pudo dejar Rust listo; el motor instalado se deja como está."
+      ui_more "Prueba a mano:  sudo pacman -Syu rust   (o: rustup default stable)"
+      FAILED+=("oozewalls (rust)")
+      return 0
+    fi
   fi
 
   ui_task "Descomprimiendo OozeWalls.zip en $OOZEWALLS_SRC"
@@ -1364,10 +1414,10 @@ update_oozewalls() {
   ui_task "Compilando el motor OozeWalls"
   if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$dir/shell.nix" ]; then
     nix-shell "$dir/shell.nix" --run "bash '$dir/install.sh'" && ok=true
-  elif command -v cargo >/dev/null 2>&1; then
+  elif cargo_works; then
     bash "$dir/install.sh" && ok=true
   else
-    ui_warn "No se encontró cargo."
+    ui_warn "Cargo no está disponible o no tiene toolchain."
   fi
 
   if $ok; then

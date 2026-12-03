@@ -44,6 +44,7 @@ Al abrir el instalador elige **Instalación rápida** (usa todas las sugeridas) 
 | `¿Instalar el servidor de manga Suwayomi?` | No | Pasos en `SuwayomiSetup.md`. |
 | `¿Iniciar Tachidesk justo después de instalarlo?` | No | Nunca arranca con el sistema. |
 | `¿Activar las variables de Nvidia en el env.lua de Hyprland?` | Según GPU | Comprueba con `lspci \| grep -i nvidia`. |
+| `¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?` | No | Solo aparece en CachyOS. |
 | `¿Compilar el núcleo nativo de animaciones?` | Sí | Opcional, cerca de un minuto. |
 | `¿Compilar el motor de fondos OozeWalls?` | No | Solo aparece si existe `OozeWalls.zip`. |
 | `¿Qué hago si ya existe una configuración en ~/.config?` | «Preguntarme cada vez» | Otras: reemplazar todo o conservar los tuyos. |
@@ -59,6 +60,8 @@ Todo apunta a `~/dotfiles/.config`.
 | `alacritty` `cava` `dolphin` `fastfetch` `foot` `ghostty` `hypr` `kitty` `matugen` `nvim` `quickshell` `rofi` `wezterm` `yazi` `waybar` `starship.toml` `.zshrc` | `swaync` `swayosd` | `~/.local/bin/nix-rofi` |
 
 También `niri`, `mango`, `umbriel` (si existen) y `VK-Th/themes` → `~/.config/vesktop/themes`.
+
+Solo en CachyOS y si aceptas la pregunta de Easy Anti-Cheat: `cachyeac.sh` → `~/.local/bin/cachyeac` y `cachyos-eac.zsh` → `~/.config/zsh/cachyos-eac.zsh`. Ver [EAC-CACHYOS.md](../EAC-CACHYOS.md).
 
 | Situación en el destino | Resultado |
 | --- | --- |

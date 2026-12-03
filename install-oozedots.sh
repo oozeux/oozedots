@@ -39,6 +39,12 @@ OPT_SUWAYOMI=false
 OPT_SUWAYOMI_START=false
 OPT_NATIVE=false
 OPT_OOZEWALLS=false
+OPT_OOZELOGIN=false
+OOZELOGIN_OK=false
+OOZELOGIN_REPO="https://github.com/oozeux/oozelogin"
+OOZELOGIN_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/oozelogin"
+OOZELOGIN_LAYOUTS="us"
+OPT_CACHYEAC=false
 SUDO_PID=""
 WIZ_INDEX=0
 WIZ_TOTAL=0
@@ -724,6 +730,38 @@ refresh_oozewalls() {
   fi
 }
 
+# ── Rust ──
+cargo_works() {
+  command -v cargo >/dev/null 2>&1 && cargo --version >/dev/null 2>&1
+}
+
+ensure_rust() {
+  case ":$PATH:" in
+    *":$HOME/.cargo/bin:"*) ;;
+    *) export PATH="$HOME/.cargo/bin:$PATH" ;;
+  esac
+  if cargo_works; then
+    ui_ok "Rust listo: $(cargo --version)"
+    return 0
+  fi
+  if command -v rustup >/dev/null 2>&1; then
+    ui_task "rustup está instalado pero sin toolchain: descargando la estable"
+    rustup default stable || return 1
+  elif sudo pacman -S --needed --noconfirm rust; then
+    :
+  elif sudo pacman -S --needed --noconfirm rustup && rustup default stable; then
+    :
+  else
+    return 1
+  fi
+  hash -r
+  if cargo_works; then
+    ui_ok "Rust listo: $(cargo --version)"
+    return 0
+  fi
+  return 1
+}
+
 # ── Motor OozeWalls ──
 install_oozewalls() {
   local dir ok=false
@@ -737,10 +775,13 @@ install_oozewalls() {
   ui_task "Compilando el motor OozeWalls"
 
   if $IS_ARCH; then
-    install_pkgs pkgconf mpv wayland libxkbcommon mesa libglvnd fontconfig freetype2 \
+    install_pkgs base-devel pkgconf mpv wayland libxkbcommon mesa libglvnd fontconfig freetype2 \
       libx11 libxcursor libxrandr libxi xdg-desktop-portal xdg-desktop-portal-gtk
-    if ! command -v cargo >/dev/null 2>&1; then
-      install_pkgs rust
+    if ! ensure_rust; then
+      ui_warn "No se pudo dejar Rust listo (pacman y rustup fallaron)."
+      ui_more "Prueba a mano:  sudo pacman -Syu rust   (o: rustup default stable)"
+      FAILED+=("oozewalls (rust)")
+      return 0
     fi
   fi
 
@@ -760,10 +801,10 @@ install_oozewalls() {
 
   if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$dir/shell.nix" ]; then
     nix-shell "$dir/shell.nix" --run "bash '$dir/install.sh'" && ok=true
-  elif command -v cargo >/dev/null 2>&1; then
+  elif cargo_works; then
     bash "$dir/install.sh" && ok=true
   else
-    ui_warn "No se encontró cargo; no se puede compilar OozeWalls."
+    ui_warn "Cargo no está disponible o no tiene toolchain; no se puede compilar OozeWalls."
   fi
 
   if $ok; then
@@ -780,6 +821,59 @@ install_oozewalls() {
     FAILED+=("oozewalls (compilación)")
   fi
   return 0
+}
+
+# ── OozeLogin ──
+detect_layouts() {
+  local l
+  l="$(localectl status 2>/dev/null | sed -n 's/^ *X11 Layout: *//p' | head -n1)"
+  l="${l//[[:space:]]/}"
+  if [ -z "$l" ] || [ "$l" = "n/a" ]; then l="us"; fi
+  printf '%s\n' "$l"
+}
+
+install_oozelogin() {
+  local ok=false
+  if ! $OPT_OOZELOGIN; then
+    return 0
+  fi
+  if [ -d "$OOZELOGIN_SRC/.git" ]; then
+    ui_task "Actualizando el repositorio de OozeLogin"
+    git -C "$OOZELOGIN_SRC" pull --ff-only || ui_warn "No se pudo actualizar; se usa la copia local."
+  else
+    ui_task "Descargando OozeLogin desde $OOZELOGIN_REPO"
+    mkdir -p "$(dirname "$OOZELOGIN_SRC")"
+    rm -rf "$OOZELOGIN_SRC"
+    if ! git clone --depth 1 "$OOZELOGIN_REPO" "$OOZELOGIN_SRC"; then
+      ui_warn "No se pudo descargar OozeLogin (¿hay conexión?)."
+      FAILED+=("oozelogin (descarga)")
+      return 0
+    fi
+  fi
+  if [ ! -f "$OOZELOGIN_SRC/install.sh" ]; then
+    ui_warn "El repositorio de OozeLogin no trae install.sh."
+    FAILED+=("oozelogin (sin install.sh)")
+    return 0
+  fi
+
+  ui_task "Instalando OozeLogin y activando greetd (teclado: $OOZELOGIN_LAYOUTS)"
+  if bash "$OOZELOGIN_SRC/install.sh" --compositor hyprland --layouts "$OOZELOGIN_LAYOUTS" --sync --enable; then
+    ok=true
+  fi
+
+  if $ok; then
+    OOZELOGIN_OK=true
+    ui_ok "OozeLogin instalado; greetd quedó activado para el próximo arranque"
+  else
+    ui_warn "OozeLogin no se instaló. Reintenta con:  bash $OOZELOGIN_SRC/install.sh --compositor hyprland --layouts $OOZELOGIN_LAYOUTS --sync --enable"
+    FAILED+=("oozelogin (instalación)")
+  fi
+  return 0
+}
+
+# ── CachyOS ──
+is_cachyos() {
+  [ -r /etc/os-release ] && (. /etc/os-release && [ "${ID:-}" = "cachyos" ])
 }
 
 # ── Modo prueba ──
@@ -806,6 +900,8 @@ show_plan() {
   if $OPT_NATIVE; then ui_task "Compilar el núcleo nativo de animaciones"; fi
   ui_task "Enlazar las configuraciones de $DOTFILES/.config en ~/.config"
   if $OPT_OOZEWALLS; then ui_task "Descomprimir y compilar OozeWalls en $OOZEWALLS_SRC"; fi
+  if $OPT_OOZELOGIN; then ui_task "Descargar OozeLogin en $OOZELOGIN_SRC, instalarlo y activar greetd"; fi
+  if $OPT_CACHYEAC; then ui_task "Enlazar el asistente cachyeac y el comando play-fortnite (zsh)"; fi
   echo
   ui_task "Configuraciones de ~/.config que ya existen y NO son enlaces a los dotfiles:"
   while IFS= read -r item; do
@@ -979,6 +1075,14 @@ if $IS_ARCH; then
     "Omitirla no cambia nada: la barra propia de OozeShell sigue funcionando."; then
     OPT_WAYBAR=true
   fi
+  if ask_yes_no "¿Instalar y activar OozeLogin (pantalla de inicio de sesión)?" n \
+    "Greeter para greetd hecho con Quickshell; se descarga de $OOZELOGIN_REPO." \
+    "Reemplaza a tu gestor de sesión actual (SDDM, GDM...) en el próximo arranque." \
+    "Tu config de greetd se respalda y puedes probarlo antes con oozelogin-preview."; then
+    OPT_OOZELOGIN=true
+    OOZELOGIN_LAYOUTS="$(detect_layouts)"
+    ui_info "Teclado de la pantalla de inicio: $OOZELOGIN_LAYOUTS (cámbialo luego en /etc/oozelogin/oozelogin.conf)"
+  fi
   LEGACY_TITLE="¿Instalar también swaync, swayosd y wlogout?"
 else
   LEGACY_TITLE="¿Enlazar también las configuraciones de swaync y swayosd?"
@@ -1017,6 +1121,14 @@ if $IS_ARCH; then
     "$NV_NOTE" \
     "En portátiles con gráficos híbridos, di que sí solo si Nvidia dibuja tu escritorio."; then
     HAS_NVIDIA=true
+  fi
+  if [ -f "$DOTFILES/cachyos-eac.zsh" ] && [ -f "$DOTFILES/cachyeac.sh" ] && is_cachyos; then
+    if ask_yes_no "¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?" n \
+      "Detectado: CachyOS. Enlaza 'cachyeac' (guía los pasos de EAC y retoma tras cada reinicio)" \
+      "y el comando 'play-fortnite' de zsh, que reinicia a la entrada EAC y abre el launcher." \
+      "No toca tu arranque: eso lo haces tú después ejecutando 'cachyeac'."; then
+      OPT_CACHYEAC=true
+    fi
   fi
 fi
 
@@ -1062,6 +1174,8 @@ if $IS_ARCH; then
   ui_row "Terminal" "$TERM_CHOICE"
   ui_row "Activar servicios del sistema" "$(ui_yn "$OPT_SERVICES")"
   ui_row "Waybar" "$(ui_yn "$OPT_WAYBAR")"
+  ui_row "OozeLogin (pantalla de inicio)" "$(ui_yn "$OPT_OOZELOGIN")"
+  if is_cachyos; then ui_row "Easy Anti-Cheat (play-fortnite)" "$(ui_yn "$OPT_CACHYEAC")"; fi
   ui_row "swaync, swayosd, wlogout" "$(ui_yn "$INSTALL_LEGACY")"
   ui_row "Paquete de extras" "$(ui_yn "$OPT_EXTRAS")"
   ui_row "Servidor Suwayomi" "$(ui_yn "$OPT_SUWAYOMI")"
@@ -1086,6 +1200,7 @@ fi
 
 if $IS_ARCH; then UI_TOTAL=7; else UI_TOTAL=4; fi
 if $OPT_OOZEWALLS; then UI_TOTAL=$((UI_TOTAL + 1)); fi
+if $OPT_OOZELOGIN; then UI_TOTAL=$((UI_TOTAL + 1)); fi
 
 # ── Rama de Arch ──
 if $IS_ARCH; then
@@ -1486,7 +1601,11 @@ MDEOF
       goverlay vscodium-bin pw-viz
     )
     install_pkgs "${EXTRAS[@]}"
-    ui_info "greetd y rtkit se instalaron pero NO se configuraron ni activaron; hazlo a mano si los quieres."
+    if $OPT_OOZELOGIN; then
+      ui_info "rtkit se instaló pero NO se configuró; greetd lo configura OozeLogin."
+    else
+      ui_info "greetd y rtkit se instalaron pero NO se configuraron ni activaron; hazlo a mano si los quieres."
+    fi
   fi
 
   echo
@@ -1772,6 +1891,11 @@ ui_task "Creando enlaces en el home y en los binarios"
 
 create_symlink "$DOTFILES/.zshrc" "$HOME/.zshrc"
 create_symlink "$DOTFILES/random-fastfetch" "$HOME/.local/bin/random-fastfetch"
+if $OPT_CACHYEAC; then
+  chmod +x "$DOTFILES/cachyeac.sh"
+  create_symlink "$DOTFILES/cachyos-eac.zsh" "$HOME/.config/zsh/cachyos-eac.zsh"
+  create_symlink "$DOTFILES/cachyeac.sh" "$HOME/.local/bin/cachyeac"
+fi
 if ! $IS_ARCH; then
   create_symlink "$DOTFILES/nix-rofi" "$HOME/.local/bin/nix-rofi"
 fi
@@ -1919,6 +2043,13 @@ if $OPT_OOZEWALLS; then
   echo
 fi
 
+# ── OozeLogin ──
+if $OPT_OOZELOGIN; then
+  ui_step "OozeLogin"
+  install_oozelogin
+  echo
+fi
+
 # ── Resultado ──
 if [ "${#FAILED[@]}" -gt 0 ]; then
   ui_rule
@@ -1953,6 +2084,13 @@ if $OOZEWALLS_OK; then
     *":$HOME/.local/bin:"*) ;;
     *) printf '                  ~/.local/bin no está en el PATH de tu sesión; el shell lo agrega solo, una terminal quizá lo necesite\n' ;;
   esac
+fi
+if $OOZELOGIN_OK; then
+  printf '  %sOozeLogin:%s      se ve en el próximo arranque  ·  oozelogin-preview (probar)  ·  oozelogin-settings\n' "$C_BOLD" "$C_RESET"
+  printf '                  quitarlo:  sudo bash %s/uninstall.sh\n' "$OOZELOGIN_SRC"
+fi
+if $OPT_CACHYEAC; then
+  printf '  %sEasy Anti-Cheat:%s cachyeac (pasos guiados; retoma tras cada reinicio)  ·  luego: play-fortnite\n' "$C_BOLD" "$C_RESET"
 fi
 if $IS_ARCH && $SUWAYOMI_OK; then
   printf '  %sTachidesk:%s      OozeShell -> Ajustes -> Servicios, o:  tachidesk start|stop|restart|status|enable|disable\n' "$C_BOLD" "$C_RESET"
