@@ -49,6 +49,8 @@ El script se ejecuta de arriba abajo en seis etapas:
 * Nunca se ejecuta como root. Llama a `sudo` solo en los pocos comandos que lo necesitan.
 * Pregunta antes de hacer algo invasivo (actualizar el sistema, servicios, apps opcionales).
 * **No cambia nada hasta que confirmas el resumen** de la Etapa 3.
+* Revisa antes de preguntar que el sistema sea compatible, que haya internet y que quede espacio libre (Etapa 2).
+* Si algo falla de forma inesperada, muestra un mensaje en lenguaje simple (`on_error`) en lugar de cerrarse en silencio.
 * Nunca borra tus archivos. Lo que reemplaza se mueve antes a una copia `.bak-<fecha>`.
 * Un paquete que falla no detiene la instalación: se anota en una lista y se muestra en el resumen final.
 * **En Arch solo se instalan aplicaciones, terminales y lo necesario para compilar** (el núcleo nativo de OozeShell y OozeWalls). No se instala ninguna app de NixOS ni ningún paquete de Nix, y nunca se llama a `nix-shell`.
@@ -58,9 +60,9 @@ El script se ejecuta de arriba abajo en seis etapas:
 
 ## Qué se instala según el sistema
 
-Hay un solo `.zshrc` para todos los sistemas. Carga `~/.config/zsh/cachyos-eac.zsh` solo si ese archivo existe, y ese archivo solo existe si el instalador lo enlazó. Por eso no hace falta una variante de `.zshrc` para CachyOS.
+Hay un solo `.zshrc` (con punto) para todos los sistemas; el instalador enlaza ese archivo, así que el cargador de EAC debe estar en él. Carga `~/.config/zsh/cachyos-eac.zsh` solo si ese archivo existe, y ese archivo solo existe si el instalador lo enlazó. Por eso no hace falta una variante de `.zshrc` para CachyOS.
 
-| Elemento | NixOS / otra | Arch | CachyOS |
+| Elemento | NixOS / otra (solo enlaces) | Arch | CachyOS |
 | --- | --- | --- | --- |
 | Paquetes (pacman / AUR) | No | Sí | Sí |
 | `NixOSInstallation.md` (lista de dependencias) | Sí | No | No |
@@ -68,9 +70,21 @@ Hay un solo `.zshrc` para todos los sistemas. Carga `~/.config/zsh/cachyos-eac.z
 | `.zshrc` y enlaces de `~/.config` | Sí | Sí | Sí |
 | `cachyeac` y `play-fortnite` | No | No | Solo si aceptas la pregunta de EAC |
 
-La pregunta de EAC aparece solo si se cumplen las tres condiciones: respondes que es Arch, `is_cachyos` es verdadera y existen `cachyeac.sh` y `cachyos-eac.zsh` en los dotfiles. Aunque no se enlace, `cachyos-eac.zsh` se auto-protege: si no es CachyOS, no define nada.
+La pregunta de EAC aparece solo si se cumplen las tres condiciones: `detect_system` reconoce Arch, `is_cachyos` es verdadera y existen `cachyeac.sh` y `cachyos-eac.zsh` en los dotfiles. Aunque no se enlace, `cachyos-eac.zsh` se auto-protege: si no es CachyOS, no define nada.
 
 ---
+
+## CachyOS: nombre del equipo (host)
+
+En instalaciones nuevas de CachyOS deja el host como `cachyos`. El instalador reconoce la distro por `/etc/os-release` (`ID`/`ID_LIKE`), `cachyos-settings` y, como último recurso, ese nombre. Si es otro, avisa y propone `sudo hostnamectl set-hostname cachyos`.
+
+## OozeLogin
+
+El instalador instala las dependencias, ejecuta el `install.sh` de OozeLogin, activa `greetd.service` con `systemctl enable --force` y comprueba `is-enabled` y el alias `display-manager.service`.
+
+## Iconos
+
+En Arch/CachyOS instala Papirus, Adwaita y hicolor, y escribe el tema en `gtk-3.0`, `gtk-4.0` y `qt6ct` solo si no había uno.
 
 ## Opciones de línea de comandos
 
@@ -91,6 +105,7 @@ Sin opciones y en una terminal se abre un **menú con letras grandes** que se ma
 | Variable | Significado |
 | --- | --- |
 | `DOTFILES` | La carpeta del repositorio. Siempre `~/dotfiles`. |
+| `SCRIPT_DIR` | Carpeta real donde está el script. Si `~/dotfiles` no existe, el instalador ofrece crear un enlace de `~/dotfiles` a esta carpeta. |
 | `QS_DIR` | Dónde viven las configuraciones de Quickshell dentro del repositorio (`.config/quickshell`). |
 | `ZIP_FILE` | `~/dotfiles/OozeShell.zip`. Obligatorio. |
 | `OOZEWALLS_ZIP` | `~/dotfiles/OozeWalls.zip`. Opcional: sin él no se pregunta por OozeWalls. |
@@ -99,8 +114,12 @@ Sin opciones y en una terminal se abre un **menú con letras grandes** que se ma
 | `BACKUP_DIR` | Adonde se mueve una copia anterior de OozeShell (`~/.local/share/oozeshell/backups`). |
 | `STATE_FILE` | `~/.local/share/oozeshell/update-state`. Guarda la huella (sha256) de los zips instalados; el actualizador la compara para saber si cambiaron. |
 | `NATIVE_PREFIX` | Dónde se instala el núcleo nativo (`~/.local/share/oozeshell/qml`). |
+| `SYSTEM_KIND`, `SYSTEM_LABEL` | Resultado de `detect_system`: `arch`, `nixos` u `other`, y el nombre que se muestra en el resumen. |
+| `MIN_FREE_KB` | Espacio libre mínimo recomendado en el home (6 GB, estimación conservadora). Por debajo avisa y pregunta. |
 | `IS_ARCH`, `IS_UPDATE`, `HAS_NVIDIA`, `INSTALL_LEGACY` | Respuestas sí/no que se reúnen durante la ejecución. |
-| `OPT_*` | Una por cada pregunta opcional (`OPT_PARU`, `OPT_UPDATE`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_NATIVE`, `OPT_OOZEWALLS`…). |
+| `TERMS_SELECTED`, `SEL_DEV`, `SEL_GAMING`, `SEL_UTIL` | Listas de identificadores elegidos en los selectores múltiples (terminales, desarrollo, juegos y utilidades). |
+| `EXTRA_PKGS`, `CATALOG_*` | Catálogo de programas: qué paquetes de Arch corresponden a cada identificador y qué entradas muestra cada selector. |
+| `OPT_*` | Una por cada pregunta opcional (`OPT_PARU`, `OPT_UPDATE`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_SUWAYOMI`, `OPT_NATIVE`, `OPT_OOZEWALLS`…). |
 | `NATIVE_OK`, `OOZEWALLS_OK`, `SUWAYOMI_OK` | Valen `true` solo si esa parte opcional se instaló de verdad. El resumen final las lee. |
 | `CONFLICT_POLICY` | Qué hacer si ya hay un archivo real donde iría un enlace: `ask`, `backup` o `skip`. |
 | `AUR_HELPER` | `paru` o `yay` si se encuentra; vacío si no. |
@@ -108,15 +127,18 @@ Sin opciones y en una terminal se abre un **menú con letras grandes** que se ma
 
 ### Funciones auxiliares
 
+Las funciones `ui_*` y `ask_*` ya no están en el script: viven en `lib/ui.sh`, compartido con el actualizador y el desinstalador. Su detección de terminal, los niveles de símbolos (incluida la consola de Linux) y `OOZE_UI` se explican en [DotDocs/Interfaz.md](DotDocs/Interfaz.md).
+
 | Función | Qué hace |
 | --- | --- |
 | `ask_yes_no` | Dibuja dos botones SÍ / NO (←/→, Enter, o la tecla S/N). Sin terminal pregunta por texto. Con `--yes` o en modo rápido usa la respuesta sugerida. |
 | `ask_choice` | Dibuja un menú vertical (↑/↓, Enter o el número) y guarda la opción elegida en la variable que le pases. |
 | `ui_big`, `ui_hero`, `ui_phase`, `ui_step` | Letras grandes de 5 filas con degradado, banner de bienvenida, títulos de fase y encabezados de paso con barra de progreso (`UI_TOTAL` es el número de pasos). |
 | `ui_key` | Lee una tecla (flechas incluidas) y la deja en `UI_KEY`. |
+| `ui_box`, `ui_row`, `ui_badge` | Caja con borde, fila con puntos y etiqueta de color. |
 | `show_plan` | Imprime el plan del modo `--dry-run`. Vigilar: es una lista escrita a mano de lo que hace cada etapa; si añades una acción nueva al instalador, añádela aquí o el plan quedará incompleto. |
 | `show_about` | Pantalla «Ver qué incluye el instalador» del menú principal. |
-| `on_exit` | Detiene el mantenimiento de `sudo` y vuelve a mostrar el cursor, también con Ctrl+C. |
+| `on_exit` | Detiene el mantenimiento de `sudo` y restaura el terminal (`ui_restore`), también con Ctrl+C. |
 | `resolve_conflict` | Aplica `CONFLICT_POLICY` cuando algo real bloquea un enlace. |
 | `sudo_keepalive_start` | Pide la contraseña de `sudo` una vez y la mantiene viva mientras el script corre. |
 | `create_symlink` | Enlaza un archivo del repositorio a tu carpeta personal. Lo omite si ya está bien, reemplaza un enlace equivocado y pregunta antes de apartar un archivo real. |
@@ -138,10 +160,15 @@ Solo en Arch: `pkg_installed`, `install_pkgs`, `install_first`, `check_hyprland`
 ## Etapa 2 — Comprobaciones previas
 
 1. **Comprobación de root.** Se detiene si eres root. Los enlaces acabarían en `/root` y `makepkg` se niega a correr como root de todos modos.
-2. **Carpeta de dotfiles.** Se detiene si `~/dotfiles` no existe.
-3. **`OozeShell.zip`.** Se detiene si falta `~/dotfiles/OozeShell.zip`.
+2. **Carpeta de dotfiles (`ensure_dotfiles`).** Si `~/dotfiles` no existe pero el script está junto a `OozeShell.zip` en otra carpeta (por ejemplo, un zip descargado de GitHub), ofrece crear un enlace `~/dotfiles` que apunte a esa carpeta. No mueve ni copia nada. En modo prueba no crea el enlace. Si tampoco es el caso, muestra el comando `git clone` y se detiene.
+3. **`OozeShell.zip`.** Se detiene si falta `~/dotfiles/OozeShell.zip` e indica que la descarga parece incompleta.
 4. **`OozeWalls.zip`.** Solo informa si falta; sin él no aparece la pregunta de OozeWalls.
 5. **Detección de actualización.** Si `~/.config/hypr` ya es un enlace al repositorio, el script pasa a *modo actualización* (ver Etapa 6).
+6. **Detección del sistema (`detect_system`).** Ya no se pregunta «¿Estás instalando en Arch?»; se decide con `/etc/os-release` y `pacman` (`SYSTEM_KIND`):
+   * `arch`: Arch y derivadas reconocidas, incluido CachyOS. Instala paquetes.
+   * `nixos`: `ID=nixos` o `/etc/NIXOS`. Solo enlaza y deja la lista de dependencias.
+   * `other`: cualquier otra distribución. Avisa de que no está soportada y pregunta si se continúa solo con los enlaces. Con `--yes` la respuesta sugerida es no, así que se detiene sin cambiar nada.
+7. **Comprobaciones previas (`preflight_checks`).** En Arch exige que exista `sudo` y comprueba la conexión a internet (`check_internet`, con `curl` o `ping`). En todos los sistemas compara el espacio libre del home con `MIN_FREE_KB`. Cada fallo avisa y pregunta si se continúa (por defecto no); en modo prueba solo avisa.
 
 ---
 
@@ -149,21 +176,31 @@ Solo en Arch: `pkg_installed`, `install_pkgs`, `install_first`, `check_hyprland`
 
 Antes del cuestionario, el **menú principal** ofrece *Instalación rápida* (todas las preguntas reciben su respuesta sugerida, que verás en el resumen; variable `QUICK`), *Instalación personalizada*, *Ver qué incluye* y *Salir*.
 
-El cuestionario reúne todas las respuestas **antes** de tocar nada. Está dividido
-en secciones numeradas (5 en Arch, 4 en otras distribuciones).
+El cuestionario (`run_wizard`) reúne todas las respuestas **antes** de tocar nada. Está dividido
+en secciones numeradas (6 en Arch, 4 en otras distribuciones). Los textos evitan jerga: cuando hace falta un término técnico se explica en la propia pregunta.
 
 | Sección | Qué pregunta | Variable |
 | --- | --- | --- |
-| *(previa)* | «¿Estás instalando en Arch Linux?». La sugerencia sale de si existen `/etc/arch-release` y `pacman`. Si dices que sí pero no los encuentra, avisa y pregunta si continúas. | `IS_ARCH` |
 | **1. Sistema** | Arch: instalar `paru` (solo si no hay ayudante de AUR) y actualizar todo el sistema. Otras: ofrece un `nix-shell` temporal si falta `unzip`. | `OPT_PARU`, `OPT_UPDATE` |
-| **2. Escritorio** | Arch: qué terminal, activar servicios, Waybar y OozeLogin (descarga e instala `github.com/oozeux/oozelogin` y activa `greetd`; reemplaza tu gestor de sesión). Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERM_CHOICE`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_OOZELOGIN`, `INSTALL_LEGACY` |
-| **3. Extras y hardware** *(solo Arch)* | Paquete de extras, Suwayomi (y si se arranca al terminar), variables de NVIDIA y, **solo en CachyOS**, enlazar `cachyeac` y `play-fortnite` (ver [EAC-CACHYOS.md](EAC-CACHYOS.md)). | `OPT_EXTRAS`, `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA`, `OPT_CACHYEAC` |
-| **4. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
-| **5. Archivos existentes** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo, o conservar la tuya. | `CONFLICT_POLICY` |
+| **2. Escritorio** | Arch: qué terminales (selección múltiple), activar servicios, Waybar y OozeLogin (descarga e instala `github.com/oozeux/oozelogin` y activa `greetd`; reemplaza tu gestor de sesión). Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERMS_SELECTED`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_OOZELOGIN`, `INSTALL_LEGACY` |
+| **3. Programas extra** *(solo Arch)* | Tres selectores múltiples: desarrollo, juegos y utilidades (ver [Catálogo de programas extra](#catálogo-de-programas-extra)). Dejarlos sin marcar los omite. | `SEL_DEV`, `SEL_GAMING`, `SEL_UTIL` |
+| **4. Hardware e integraciones** *(solo Arch)* | Suwayomi (y si se arranca al terminar), variables de NVIDIA y, **solo en CachyOS**, enlazar `cachyeac` y `play-fortnite` (ver [EAC-CACHYOS.md](EAC-CACHYOS.md)). | `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA`, `OPT_CACHYEAC` |
+| **5. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
+| **6. Archivos existentes** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo (opción sugerida) o conservar la tuya. | `CONFLICT_POLICY` |
 
-Después viene la **revisión**: una tabla con todas tus respuestas y la pregunta
-final «¿Empezar la instalación?». Si respondes que no, el script termina sin
-haber cambiado nada.
+### El selector múltiple (`ask_multi`)
+
+Controles: `↑`/`↓` mueven, `Espacio` marca o desmarca, `A` marca todo, `N` limpia, `Enter` confirma. Debajo se muestra la descripción del elemento enfocado y cuántos hay marcados. Los programas que ya están instalados se señalan con «(ya instalado)» (comprobado con `pacman -Qq`).
+
+Cada entrada del catálogo tiene la forma `id|Nombre|Descripción`; un `+` al inicio la deja marcada por defecto. El resultado se guarda en el arreglo que se pasa como primer argumento.
+
+Cuando no hay terminal interactiva, la terminal tiene muy pocas filas o se usa `--yes`/instalación rápida, no se dibuja el selector: se usa una lista numerada (se escriben los números separados por coma; `a` = todo, `0` = ninguno, Enter = sugerido) o directamente la selección sugerida.
+
+### Revisión y confirmación
+
+Después viene la **revisión** (`show_summary`): una tabla con todas tus respuestas y, debajo, la lista de configuraciones de `~/.config` (y `.zshrc`) que ya existen y se verían afectadas según la política elegida. Con `--dry-run` se muestra el plan (`show_plan`) y el script termina.
+
+La confirmación final ofrece tres opciones: *Sí, empezar la instalación*, *Cambiar mis respuestas* (vuelve a hacer el cuestionario completo, sin perder nada porque aún no se cambió nada) y *Cancelar sin instalar*. Cancelar termina el script sin haber cambiado nada.
 
 ---
 
@@ -178,10 +215,10 @@ Se ejecuta en este orden. Cada fila es un bloque del script.
 | **Ayudantes de Suwayomi** | Define las funciones que configuran el servidor de manga opcional. | No |
 | **Paquetes base** | Instala la lista `BASE`; luego `quickshell` y `awww` (versión estable o `-git`, la que exista). | No |
 | **Herramientas de portapapeles** | Se asegura de que existan `wl-copy`, `wl-paste` y `cliphist`. | No |
-| **Terminal** | Instala la terminal que elegiste (`foot`, `kitty`, `alacritty`, `wezterm` o `ghostty`). | Sí |
+| **Terminal** | Instala las terminales que marcaste (`foot`, `kitty`, `alacritty`, `wezterm` o `ghostty`), una, varias o ninguna. | Sí |
 | **Servicios** | Activa `NetworkManager`, `bluetooth` y `power-profiles-daemon`. | Sí |
 | **Paquetes opcionales** | Waybar y las herramientas heredadas `swaync`, `swayosd`, `wlogout`. | Sí |
-| **Extras** | Paquete de desarrollo, juegos y utilidades (ver abajo). | Sí |
+| **Extras** | Los programas marcados en desarrollo, juegos y utilidades, sin paquetes duplicados (`extra_packages`). | Sí |
 | **Suwayomi** | Instala el servidor y el comando `tachidesk`; si no, escribe `SuwayomiSetup.md`. | Sí |
 | **Descompresión de OozeShell** | Llama a `extract_oozeshell`. | No |
 | **Fuentes** | Copia el respaldo de fontconfig para que los iconos nunca salgan como cuadrados vacíos. | No |
@@ -219,27 +256,35 @@ Después de instalar la base, el script ejecuta `xdg-user-dirs-update`, que crea
 tus carpetas estándar (Imágenes, Videos…) si aún no existen. Las capturas y las
 grabaciones se guardan ahí.
 
-**Para añadir un paquete:** pon su nombre en la lista `BASE` (o en `EXTRAS` para
-el paquete opcional). `install_pkgs` averigua solo si está en los repositorios
+**Para añadir un paquete:** pon su nombre en la lista `BASE`, o añade una entrada al
+catálogo de programas extra (ver abajo). `install_pkgs` averigua solo si está en los repositorios
 oficiales o en el AUR. El actualizador lee esta misma lista `BASE`, así que no
 hay que tocar nada más.
 
-### El paquete de extras
+### Catálogo de programas extra
 
-`greetd greetd-tuigreet udisks2 rtkit flatpak yazi neovim starship fd ripgrep
-dolphin nomacs gamemode lutris mangohud wine github-cli jdk21-openjdk lazygit
-python-pip tree qt6-quick3d wget vim uv ruff bibata-cursor-theme prismlauncher
-protonplus protontricks goverlay vscodium-bin pw-viz`
+Antes era una sola pregunta («paquete de extras») que instalaba todo. Ahora cada programa se elige por separado en tres selectores. Los datos viven al inicio del script:
 
-`greetd` y `rtkit` se instalan pero **no** se configuran ni se activan. Las
-herramientas de Nix (`nixd`, `nixfmt`) **no** están en esta lista: no se
-instalan en Arch.
+* `CATALOG_TERMS`, `CATALOG_DEV`, `CATALOG_GAMING`, `CATALOG_UTIL`: lo que muestra cada selector.
+* `EXTRA_PKGS`: qué paquete o paquetes de Arch instala cada identificador.
+
+| Selector | Entradas |
+| --- | --- |
+| Desarrollo | Neovim, VSCodium, LazyGit, GitHub CLI, JDK 21, Python pip, uv, ruff, tree, ripgrep |
+| Juegos | Lutris, Wine, GameMode, MangoHud, PrismLauncher, ProtonPlus, Protontricks, GOverlay |
+| Utilidades | Dolphin, Yazi, Nomacs, Flatpak, Vim, wget, pw-viz, udisks2, cursor Bibata, Qt Quick 3D, rtkit, greetd y tuigreet |
+
+`starship` y `fd` ya van en `BASE`, por eso no aparecen en los selectores.
+
+`greetd` (con `greetd-tuigreet`) y `rtkit` se instalan pero **no** se configuran ni se activan; OozeLogin es la única opción que configura `greetd`. Las herramientas de Nix (`nixd`, `nixfmt`) **no** están en el catálogo: no se instalan en Arch.
+
+**Para añadir un programa:** añade su entrada (`id|Nombre|Descripción`) a la lista del selector que corresponda y, en `EXTRA_PKGS`, el paquete de Arch con ese `id`. Si el `id` coincide con el nombre del paquete (como en las terminales), no hace falta la entrada en `EXTRA_PKGS`.
 
 ---
 
 ## Etapa 4B — Otras distribuciones
 
-Con cualquier sistema que no sea Arch, el script lo trata como NixOS y **no
+Se usa en NixOS y, solo si lo confirmas, en una distribución no soportada (ver Etapa 2). En ambos casos el script **no
 instala ningún paquete**.
 
 1. Descomprime OozeShell. Si falta `unzip` y existe `nix-shell`, usa uno temporal con `unzip`; si no, se detiene y te pide instalar `unzip`.
@@ -300,7 +345,8 @@ llamar al IPC (`oozeshell apps open browser`). El script avisa si
 | **Núcleo nativo: QML_IMPORT_PATH** | Si la compilación nativa funcionó, añade una línea a `env.lua` para que Quickshell encuentre el módulo. Tienes que cerrar sesión y volver a entrar una vez. |
 | **Modo actualización** | Solo si se detectó una instalación existente. Le dice a git que ignore los cambios locales en `hypr/modules/appearance/autogen`, porque OozeShell regenera esos archivos. Se imprime el comando para deshacerlo. |
 | **Motor OozeWalls** | Su propio paso, al final para que una compilación lenta no retrase lo demás. Solo si lo pediste y existe `OozeWalls.zip`. Ver [Compilaciones opcionales](#compilaciones-opcionales). |
-| **Resumen** | Muestra «LISTO» (o «CASI LISTO» si hay algo en `FAILED`, que además se lista) y luego muestra cómo iniciar OozeShell y qué partes opcionales están activas. |
+| **Resumen** | Muestra «LISTO» (o «CASI LISTO» si hay algo en `FAILED`, que además se lista y se guarda en un informe con `write_report`), explica en cuatro pasos qué hacer ahora (cerrar sesión, elegir Hyprland, `SUPER+I`) y muestra cómo iniciar OozeShell y qué partes opcionales están activas. |
+| **Reinicio** | Si hay terminal interactiva y no se usó `--yes`, pregunta si reiniciar ahora (por defecto no). Solo se reinicia si respondes que sí. |
 
 ---
 
@@ -365,5 +411,7 @@ los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuest
 | `/usr/local/bin/tachidesk` y `~/.config/systemd/user/tachidesk.service` | Solo si instalas Suwayomi. |
 | `~/dotfiles/SuwayomiSetup.md` | Solo si omites Suwayomi. |
 | `~/dotfiles/NixOSInstallation.md` | Rama de otras distribuciones, solo si el archivo no existe. |
+| `~/dotfiles` (enlace a la carpeta del script) | Solo si descargaste el repositorio en otra carpeta y aceptas crear el acceso directo. |
+| `~/.local/share/oozeshell/install-report-<fecha>.txt` | Solo si algún componente no se completó. Lista lo que falló para poder compartirlo. |
 
 ---

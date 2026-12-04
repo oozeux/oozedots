@@ -47,6 +47,8 @@ chmod +x install-oozedots.sh
 En NixOS usa `nix-shell -p git` en lugar del primer comando.
 
 * Se abre un menú con letras grandes: elige **Instalación rápida** con las flechas y Enter, o **Personalizada** para decidir cada paso. Ejecútalo como usuario normal, nunca con `sudo`; `-y` acepta todas las respuestas sugeridas sin menú; `--dry-run` solo muestra el plan, sin cambiar nada.
+* Las listas de programas (terminales, desarrollo, juegos, utilidades) se marcan con `Espacio` y se confirman con `Enter`.
+* Si descargaste el repositorio en otra carpeta, el instalador ofrece crear el acceso directo `~/dotfiles`.
 * Si dudas en una pregunta, ve a [Instalador](DotDocs/Instalador.md).
 * Al terminar, cierra sesión y elige **Hyprland**.
 * `SUPER+I` muestra los atajos; `SUPER+L` elige monitor; `SUPER+G` el idioma.
@@ -117,6 +119,7 @@ Lista completa: [Problemas](DotDocs/Problemas.md).
 | [Temas y Waybar](DotDocs/Temas-y-Waybar.md) | Matugen, fondos y Waybar. |
 | [Componentes opcionales](DotDocs/Componentes-opcionales.md) | Núcleo nativo, OozeWalls, Suwayomi, `git-update`. |
 | [Actualización avanzada](DotDocs/Actualizacion-avanzada.md) | Opciones y método manual. |
+| [Interfaz](DotDocs/Interfaz.md) | Aspecto de los scripts, TTY y `OOZE_UI`. |
 | [Problemas](DotDocs/Problemas.md) | Soluciones completas. |
 | [Estructura](DotDocs/Estructura.md) | Árbol del repositorio. |
 

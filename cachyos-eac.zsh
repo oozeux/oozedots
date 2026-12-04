@@ -1,12 +1,27 @@
 # ── Solo CachyOS ──
 [[ -r /etc/os-release ]] || return 0
-grep -qx 'ID=cachyos' /etc/os-release || return 0
+grep -qE '^ID=("?)cachyos\1$|^ID_LIKE=.*cachyos' /etc/os-release || return 0
 
 # ── Estado de arranque EAC ──
 _eac_booted() {
     local cmd
     cmd="$(< /proc/cmdline)"
     [[ "$cmd" == *lockdown=integrity* && "$cmd" == *module.sig_enforce=1* ]]
+}
+
+# ── Distro configurada para EAC ──
+_eac_secure_boot() {
+    local f
+    for f in /sys/firmware/efi/efivars/SecureBoot-*(N); do
+        [[ "$(od -An -t u1 -j4 -N1 "$f" 2>/dev/null | tr -d ' ')" == 1 ]] && return 0
+    done
+    return 1
+}
+
+_eac_configured() {
+    (( $+commands[eac-setup] )) || return 1
+    pacman -Qq linux-cachyos-eac >/dev/null 2>&1 || return 1
+    _eac_secure_boot
 }
 
 # ── Launcher ──
@@ -31,9 +46,12 @@ play-fortnite() {
 
     case "${1:-}" in
         -h|--help)
-            print "Uso: play-fortnite [--status]"
-            print "  Sin EAC: ofrece reiniciar a la entrada EAC (sudo eac-setup boot)."
+            print "Uso: play-fortnite [--boot | --status]"
+            print "  Se usa cuando la distro ya está configurada con 'cachyeac'."
+            print "  Sin EAC: ofrece reiniciar al modo compatible con EAC (sudo eac-setup boot)."
             print "  Con EAC: abre el launcher. Cambia el launcher con FORTNITE_LAUNCHER."
+            print "  --boot    solo activa el modo EAC, sin abrir el launcher."
+            print "  --status  ejecuta eac-status."
             return 0
             ;;
         --status)
@@ -42,28 +60,33 @@ play-fortnite() {
             ;;
     esac
 
-    if ! (( $+commands[eac-setup] )); then
-        print -u2 "Falta eac-setup. Ejecuta: sudo pacman -Syu  y luego: cachyeac"
+    if ! _eac_configured; then
+        print -u2 "La distro todavía no está configurada para EAC."
+        print -u2 "Ejecuta primero:  cachyeac   (guía los pasos y retoma tras cada reinicio)"
         return 1
     fi
 
     if _eac_booted; then
+        if [[ "${1:-}" == --boot ]]; then
+            print "󰊴 Ya estás en el modo compatible con EAC."
+            return 0
+        fi
         launcher="$(_fortnite_launcher)" || {
             print -u2 "No encontré un launcher. Define FORTNITE_LAUNCHER, por ejemplo: export FORTNITE_LAUNCHER=heroic"
             return 1
         }
-        print "󰊴 Entrada EAC activa. Abriendo: $launcher"
+        print "󰊴 Modo EAC activo. Abriendo: $launcher"
         ( setsid ${(z)launcher} >/dev/null 2>&1 & )
         return 0
     fi
 
     print "󰀦 Este arranque no es el de EAC; Fortnite no pasaría la verificación."
-    print -n "¿Reiniciar ahora a la entrada EAC? [s/N] "
+    print -n "¿Reiniciar ahora al modo compatible con EAC? [s/N] "
     read -r -k 1 -u 0 reply
     print
     if [[ "$reply" == [sSyY] ]]; then
         sudo eac-setup boot
     else
-        print "Cuando quieras: sudo eac-setup boot   (luego vuelve a ejecutar play-fortnite)"
+        print "Cuando quieras: play-fortnite --boot   (o: sudo eac-setup boot)"
     fi
 }

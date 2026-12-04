@@ -188,6 +188,9 @@ sys() {
 
 
 
+# ── CachyOS: Easy Anti-Cheat ──────────────────────────────────
+[[ -f "$HOME/.config/zsh/cachyos-eac.zsh" ]] && source "$HOME/.config/zsh/cachyos-eac.zsh"
+
 # ── Starship ──────────────────────────────────────────────────
 
 if command -v starship &>/dev/null; then

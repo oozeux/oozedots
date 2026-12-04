@@ -31,13 +31,19 @@ cachyeac --dry-run -p1             # simula sin cambiar nada
 
 El paso se guarda en `~/.local/state/cachyeac/step` antes de cada reinicio. Al volver, ejecuta el script otra vez. Los reinicios siempre se preguntan, incluso con `-y`. En fish usa `bash cachyeac.sh`.
 
+## Después de configurar
+
+`cachyeac` deja la distro configurada (kernel `linux-cachyos-eac`, claves y Secure Boot). A partir de ahí no vuelves a usarlo: `play-fortnite` es el comando de cada día y activa el modo compatible con EAC.
+
 ## Jugar
 
 ```zsh
 play-fortnite
 ```
 
+- Distro sin configurar: te manda a ejecutar `cachyeac` primero.
 - Arranque normal: ofrece reiniciar a la entrada EAC. Tras el reinicio, vuelve a ejecutarlo.
+- `play-fortnite --boot` solo activa el modo EAC, sin abrir el launcher.
 - Entrada EAC activa: abre el launcher. Para elegir otro: `export FORTNITE_LAUNCHER=heroic`.
 - `play-fortnite --status` ejecuta `eac-status`.
 

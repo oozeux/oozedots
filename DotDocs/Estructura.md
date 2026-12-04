@@ -16,6 +16,7 @@ dotfiles/
 ├── install-oozedots.sh   instalador
 ├── update-oozedots.sh    actualizador
 ├── uninstall-oozedots.sh desinstalador
+├── lib/ui.sh             interfaz compartida por los tres scripts
 ├── INSTALLER.md          instalador, bloque por bloque
 ├── UPDATING.md           guía del actualizador
 ├── NixOSInstallation.md  dependencias para NixOS

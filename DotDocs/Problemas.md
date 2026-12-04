@@ -8,7 +8,16 @@ Primer paso casi siempre: ejecutar el programa desde una terminal y leer el erro
 | --- | --- |
 | `No se encontró .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
 | No aparece la pregunta de OozeWalls | Falta `OozeWalls.zip` en `~/dotfiles`. |
-| `No se encontró la carpeta de los dotfiles` | El repositorio debe estar en `~/dotfiles`. |
+| `No se encontró la carpeta de los dotfiles` | El repositorio debe estar en `~/dotfiles`. Si ejecutas el script desde otra carpeta, acepta que cree el acceso directo `~/dotfiles`. |
+| `No hay conexión a internet` | Conéctate a Wi-Fi o cable y vuelve a ejecutar; sin red fallará al descargar los programas. |
+| Cuadros vacíos, símbolos raros o letras con basura en un TTY | Ejecuta con `OOZE_UI=vt` (o `OOZE_UI=ascii`). Si los acentos salen mal, activa el modo UTF-8 de la consola con `unicode_start`. Detalles en [Interfaz](Interfaz.md). |
+| Quiero la salida sin colores ni menús (registro, SSH lento) | `OOZE_UI=plain` o `NO_COLOR=1`. |
+| `Falta lib/ui.sh` | Los scripts necesitan la carpeta `lib/` junto a ellos. Vuelve a descargar los dotfiles (`git pull`). |
+| `Poco espacio libre` | Libera espacio en tu carpeta personal; se recomiendan al menos 6 GB. |
+| `Tu sistema no está soportado` | Solo Arch, CachyOS y NixOS están probados. Puedes continuar solo con los enlaces y usar `NixOSInstallation.md` para instalar las dependencias a mano. |
+| `Falta 'sudo'` | Como administrador: `pacman -S sudo`, añade tu usuario al grupo `wheel` y reejecuta. |
+| La contraseña no muestra nada al escribirla | Es normal en la terminal: escríbela y pulsa Enter. |
+| Terminó con «CASI LISTO» | Mira el informe `~/.local/share/oozeshell/install-report-<fecha>.txt`. Reejecutar el instalador es seguro: omite lo ya instalado. |
 | Se niega a ejecutarse | Úsalo como usuario normal, sin `sudo`. |
 | `Permission denied` | `chmod +x install-oozedots.sh` |
 | Pregunta por un archivo existente | Sí respalda y enlaza; No conserva el tuyo. |
@@ -28,6 +37,9 @@ Primer paso casi siempre: ejecutar el programa desde una terminal y leer el erro
 | Barra o fondo no se ven | El monitor por defecto es `DP-3`. `SUPER+L` o `oozeshell monitor set auto`; lista con `hyprctl monitors`. |
 | Iconos como cuadrados vacíos | Instala JetBrainsMono Nerd Font y Symbols Nerd Font Mono. |
 | Emoji como cajas | Instala `noto-fonts-emoji`. |
+| Apps sin icono en Arch/CachyOS | Instala `papirus-icon-theme` y `adwaita-icon-theme`; reejecuta el instalador (configura gtk y qt6ct) y reinicia con `bash ~/.config/quickshell/OozeShell/Tools/ooze-launch.sh`. Comprueba con `python3 ~/.config/quickshell/OozeShell/Tools/icon-lookup.py --theme`. |
+| OozeLogin no aparece al reiniciar | `systemctl is-enabled greetd` y `readlink /etc/systemd/system/display-manager.service`; si no apunta a greetd: `sudo systemctl enable --force greetd.service`. |
+| `play-fortnite` no existe | Solo CachyOS y tras aceptar la pregunta de EAC; abre una terminal zsh nueva. Primero configura la distro con `cachyeac`. |
 | La búsqueda de paquetes no hace nada | NixOS: `which nix-search`. Arch: verifica `pacman` y `paru`/`yay`. |
 | No se listan fondos | `mkdir -p ~/Pictures/Wallpapers` o cambia la carpeta en **Ajustes → Wallpapers**. |
 | La grabación no funciona | Verifica `wf-recorder`; errores en `~/.cache/oozeshell/rec.log`. |

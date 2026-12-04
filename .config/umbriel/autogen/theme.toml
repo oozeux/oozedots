@@ -1,7 +1,7 @@
 # Auto-generado por OozeShell (APPEARANCE). No editar a mano.
 # Se regenera cada vez que cambias algo desde el panel de apariencia.
 [layout]
-gap = 6
+gap = 8
 
 [appearance]
 border_width = 0

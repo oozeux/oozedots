@@ -2,35 +2,35 @@
 # Ghostty — OozeSoft / Matugen
 # ============================================================
 
-background = #1e100d
-foreground = #f9dcd7
+background = #16121b
+foreground = #e9dfee
 
-cursor-color = #ffb4a5
-cursor-text = #650900
+cursor-color = #d7baff
+cursor-text = #430088
 
-selection-background = #ffb4a5
-selection-foreground = #650900
+selection-background = #d7baff
+selection-foreground = #430088
 
 
 # ── ANSI normal ──────────────────────────────────────────────
 
-palette = 0=#180b08
+palette = 0=#100c16
 palette = 1=#ffb4ab
-palette = 2=#ffb4a5
-palette = 3=#f7bb7e
-palette = 4=#8f1100
-palette = 5=#663d0b
-palette = 6=#f3ba9c
-palette = 7=#f9dcd7
+palette = 2=#d7baff
+palette = 3=#e9b6e5
+palette = 4=#6100be
+palette = 5=#603960
+palette = 6=#d9bde3
+palette = 7=#e9dfee
 
 
 # ── ANSI bright ─────────────────────────────────────────────
 
-palette = 8=#a38b87
+palette = 8=#958e9b
 palette = 9=#ffb4ab
-palette = 10=#ffb4a5
-palette = 11=#f7bb7e
-palette = 12=#ffb4a5
-palette = 13=#f7bb7e
-palette = 14=#f3ba9c
-palette = 15=#f9dcd7
+palette = 10=#d7baff
+palette = 11=#e9b6e5
+palette = 12=#d7baff
+palette = 13=#e9b6e5
+palette = 14=#d9bde3
+palette = 15=#e9dfee

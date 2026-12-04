@@ -2,6 +2,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 DOTFILES="${DOTFILES:-$HOME/dotfiles}"
 DRY_RUN=false
 ASSUME_YES=false
@@ -23,6 +24,8 @@ Uso: ./uninstall-oozedots.sh [opciones]
 
 Solo se quitan enlaces que apunten a ~/dotfiles. El repositorio, los respaldos
 y los datos de ~/.local/share/oozeshell no se tocan.
+
+Variables: OOZE_UI=rich|vt|ascii|plain fuerza el aspecto; NO_COLOR quita los colores.
 EOF
 }
 
@@ -48,6 +51,20 @@ if [ ! -d "$DOTFILES" ]; then
   exit 1
 fi
 
+# ── Interfaz ──
+UI_LIB=""
+for candidate in "$SCRIPT_DIR/lib/ui.sh" "$DOTFILES/lib/ui.sh"; do
+  if [ -r "$candidate" ]; then UI_LIB="$candidate"; break; fi
+done
+if [ -z "$UI_LIB" ]; then
+  printf 'Falta lib/ui.sh. Actualiza los dotfiles (git pull) y vuelve a ejecutarlo.\n' >&2
+  exit 1
+fi
+source "$UI_LIB"
+trap 'ui_restore' EXIT
+trap 'exit 130' INT
+
+# ── Lista de enlaces ──
 config_items=(
   alacritty cava dolphin fastfetch foot ghostty hypr kitty matugen nvim
   quickshell rofi wezterm yazi waybar starship.toml
@@ -109,27 +126,27 @@ remove_link() {
 
   if [ ! -L "$target" ]; then
     if [ -e "$target" ]; then
-      printf '  omitido (no es un enlace): %s\n' "$target"
+      ui_warn "omitido (no es un enlace): $target"
       SKIPPED=$((SKIPPED + 1))
     fi
     return 0
   fi
 
   if ! points_to_dotfiles "$target"; then
-    printf '  omitido (apunta a otro sitio): %s\n' "$target"
+    ui_warn "omitido (apunta a otro sitio): $target"
     SKIPPED=$((SKIPPED + 1))
     return 0
   fi
 
   run rm "$target"
-  printf '  %s: %s\n' "$L_DEL" "$target"
+  ui_ok "$L_DEL: $target"
   REMOVED=$((REMOVED + 1))
 
   if $RESTORE; then
     backup="$(latest_backup "$target")"
     if [ -n "$backup" ]; then
       run mv "$backup" "$target"
-      printf '  %s: %s\n' "$L_RES" "$backup"
+      ui_ok "$L_RES: $backup"
       RESTORED=$((RESTORED + 1))
     fi
   fi
@@ -141,44 +158,63 @@ remove_oozewalls() {
     path="$HOME/.local/bin/$name"
     if [ -e "$path" ] || [ -L "$path" ]; then
       run rm -f "$path"
-      printf '  %s: %s\n' "$L_DEL" "$path"
+      ui_ok "$L_DEL: $path"
     fi
   done
   dir="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls"
   if [ -d "$dir" ]; then
     run rm -rf "$dir"
-    printf '  %s: %s\n' "$L_DEL" "$dir"
+    ui_ok "$L_DEL: $dir"
   fi
 }
+
+# ── Confirmación ──
+ui_hero "OOZEDOTS" "Desinstalador $G_SEP Hyprland + OozeShell" red
+if $DRY_RUN; then MODE_LABEL="Simulación (no cambia nada)"; else MODE_LABEL="Real"; fi
+ui_box "$C_CYAN" "Qué va a pasar" \
+  "Se quitan solo los enlaces que apuntan a ${DOTFILES/#$HOME/\~}." \
+  "El repositorio, los respaldos y OozeShell no se tocan."
+printf '\n'
+ui_row "Modo" "$MODE_LABEL"
+ui_row "Restaurar respaldos" "$(ui_yn "$RESTORE")"
+ui_row "Quitar OozeWalls" "$(ui_yn "$OOZEWALLS")"
 
 if ! $ASSUME_YES && ! $DRY_RUN; then
   if [ ! -t 0 ]; then
     printf 'Sin terminal interactiva: usa -y para continuar.\n' >&2
     exit 1
   fi
-  printf 'Se quitarán los enlaces que apunten a %s.\n' "$DOTFILES"
-  read -r -p '¿Continuar? [s/N] ' answer
-  case "$answer" in
-    s|S|si|SI|Si|y|Y|yes) ;;
-    *) printf 'Cancelado.\n'; exit 0 ;;
-  esac
+  if ! ask_yes_no "¿Quitar los enlaces ahora?" n "Cada enlace se comprueba antes de quitarlo."; then
+    ui_info "Cancelado. No se cambió nada."
+    exit 0
+  fi
 fi
 
-printf '\nEnlaces\n'
+# ── Enlaces ──
+ui_title "Enlaces"
 for target in "${targets[@]}"; do
   remove_link "$target"
 done
 
 if $OOZEWALLS; then
-  printf '\nOozeWalls\n'
+  ui_title "OozeWalls"
   remove_oozewalls
 fi
 
-printf '\nResumen: %d quitados, %d omitidos' "$REMOVED" "$SKIPPED"
+# ── Resumen ──
+ui_rule
+printf '\n'
+ui_row "Enlaces quitados" "$REMOVED"
+ui_row "Omitidos" "$SKIPPED"
 if $RESTORE; then
-  printf ', %d restaurados' "$RESTORED"
+  ui_row "Respaldos restaurados" "$RESTORED"
 fi
-printf '.\n'
+printf '\n'
 if $DRY_RUN; then
-  printf 'Fue una simulación: no se cambió nada.\n'
+  ui_warn "Fue una simulación: no se cambió nada."
+elif [ "$SKIPPED" -gt 0 ]; then
+  ui_ok "Listo. Los omitidos no eran enlaces tuyos de los dotfiles."
+else
+  ui_ok "Listo."
 fi
+printf '\n'

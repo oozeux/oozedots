@@ -377,7 +377,8 @@ step_6() {
   NEXT=$DONE_STEP
   save_next
   printf '\n%s%s✔ EAC listo.%s\n' "$C_BOLD" "$C_GREEN" "$C_RESET"
-  info "Cada vez que quieras jugar:  play-fortnite  (reinicia a EAC y abre el launcher)"
+  info "La distro ya está configurada. Cada vez que quieras jugar:  play-fortnite"
+  info "play-fortnite activa el modo compatible con EAC (reinicio) y abre el launcher."
   info "Los módulos DKMS no cargan en la entrada EAC; usa tu arranque normal para eso."
 }
 

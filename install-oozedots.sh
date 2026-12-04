@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DOTFILES="$HOME/dotfiles"
 NIXOS_MD="$DOTFILES/NixOSInstallation.md"
 QS_DIR="$DOTFILES/.config/quickshell"
@@ -22,19 +23,23 @@ FAILED=()
 ASSUME_YES=false
 DRY_RUN=false
 QUICK=false
-ARCH_DETECTED=false
+SYSTEM_KIND="other"
+SYSTEM_LABEL=""
+MIN_FREE_KB=6291456
 ZIP_FILE="$DOTFILES/OozeShell.zip"
 OOZEWALLS_ZIP="$DOTFILES/OozeWalls.zip"
 OOZEWALLS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls/src"
 STATE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/update-state"
-TERM_SKIP="Ya tengo una"
-TERM_CHOICE="$TERM_SKIP"
+TERMS_SELECTED=()
+SEL_DEV=()
+SEL_GAMING=()
+SEL_UTIL=()
+CONFLICT_CHOICE=""
 CONFLICT_POLICY="ask"
 OPT_PARU=false
 OPT_UPDATE=false
 OPT_SERVICES=false
 OPT_WAYBAR=false
-OPT_EXTRAS=false
 OPT_SUWAYOMI=false
 OPT_SUWAYOMI_START=false
 OPT_NATIVE=false
@@ -50,467 +55,162 @@ WIZ_INDEX=0
 WIZ_TOTAL=0
 
 # ── Interfaz ──
-case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
-  *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
-  *) export LC_ALL=C.UTF-8 ;;
-esac
-UI_COLOR=false
-UI_TTY=false
-UI_256=false
-UI_NCOL="$(tput colors 2>/dev/null || echo 0)"
-if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "$UI_NCOL" -ge 8 ]; then
-  UI_COLOR=true
+UI_LIB="$SCRIPT_DIR/lib/ui.sh"
+if [ ! -r "$UI_LIB" ]; then
+  printf 'Falta %s. Descarga de nuevo los dotfiles completos (git pull) y vuelve a ejecutarlo.\n' "$UI_LIB" >&2
+  exit 1
 fi
-if $UI_COLOR && [ "$UI_NCOL" -ge 256 ]; then
-  UI_256=true
-fi
-if [ -t 0 ] && [ -t 1 ]; then
-  UI_TTY=true
-fi
+source "$UI_LIB"
 
-if $UI_COLOR; then
-  C_RESET=$'\033[0m'
-  C_BOLD=$'\033[1m'
-  C_DIM=$'\033[2m'
-  C_RED=$'\033[31m'
-  C_GREEN=$'\033[32m'
-  C_YELLOW=$'\033[33m'
-  C_BLUE=$'\033[34m'
-  C_CYAN=$'\033[36m'
-  C_BG_GREEN=$'\033[42;30m'
-  C_BG_RED=$'\033[41;97m'
-  C_BG_CYAN=$'\033[46;30m'
-else
-  C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_BLUE="" C_CYAN=""
-  C_BG_GREEN="" C_BG_RED="" C_BG_CYAN=""
-fi
-
-UI_WIDTH="$(tput cols 2>/dev/null || echo 70)"
-if [ "$UI_WIDTH" -gt 76 ]; then UI_WIDTH=76; fi
-if [ "$UI_WIDTH" -lt 50 ]; then UI_WIDTH=50; fi
-
-UI_STEP=0
-UI_TOTAL=0
-UI_PHASE=0
-UI_PHASE_TOTAL=0
-UI_KEY=""
-
-declare -A UI_FONT=(
-  ["A"]=".#./#.#/###/#.#/#.#"
-  ["B"]="##./#.#/##./#.#/##."
-  ["C"]=".##/#../#../#../.##"
-  ["D"]="##./#.#/#.#/#.#/##."
-  ["E"]="###/#../##./#../###"
-  ["F"]="###/#../##./#../#.."
-  ["G"]=".##/#../#.#/#.#/.##"
-  ["H"]="#.#/#.#/###/#.#/#.#"
-  ["I"]="###/.#./.#./.#./###"
-  ["J"]="..#/..#/..#/#.#/.#."
-  ["K"]="#.#/#.#/##./#.#/#.#"
-  ["L"]="#../#../#../#../###"
-  ["M"]="#.#/###/###/#.#/#.#"
-  ["N"]="##./#.#/#.#/#.#/#.#"
-  ["O"]="###/#.#/#.#/#.#/###"
-  ["P"]="##./#.#/##./#../#.."
-  ["Q"]="###/#.#/#.#/###/..#"
-  ["R"]="##./#.#/##./#.#/#.#"
-  ["S"]=".##/#../.#./..#/##."
-  ["T"]="###/.#./.#./.#./.#."
-  ["U"]="#.#/#.#/#.#/#.#/###"
-  ["V"]="#.#/#.#/#.#/#.#/.#."
-  ["W"]="#.#/#.#/###/###/#.#"
-  ["X"]="#.#/#.#/.#./#.#/#.#"
-  ["Y"]="#.#/#.#/.#./.#./.#."
-  ["Z"]="###/..#/.#./#../###"
-  ["0"]="###/#.#/#.#/#.#/###"
-  ["1"]=".#./##./.#./.#./###"
-  ["2"]="##./..#/.#./#../###"
-  ["3"]="##./..#/.#./..#/##."
-  ["4"]="#.#/#.#/###/..#/..#"
-  ["5"]="###/#../##./..#/##."
-  ["6"]=".##/#../###/#.#/###"
-  ["7"]="###/..#/.#./.#./.#."
-  ["8"]="###/#.#/###/#.#/###"
-  ["9"]="###/#.#/###/..#/##."
-  ["-"]=".../.../###/.../..."
-  ["."]=".../.../.../.../.#."
-  ["!"]=".#./.#./.#./.../.#."
-  [" "]=".../.../.../.../..."
+# ── Catálogo de programas ──
+declare -A EXTRA_PKGS=(
+  ["neovim"]="neovim"
+  ["vscodium"]="vscodium-bin"
+  ["lazygit"]="lazygit"
+  ["github-cli"]="github-cli"
+  ["jdk21"]="jdk21-openjdk"
+  ["python-pip"]="python-pip"
+  ["uv"]="uv"
+  ["ruff"]="ruff"
+  ["tree"]="tree"
+  ["ripgrep"]="ripgrep"
+  ["lutris"]="lutris"
+  ["wine"]="wine"
+  ["gamemode"]="gamemode"
+  ["mangohud"]="mangohud"
+  ["prismlauncher"]="prismlauncher"
+  ["protonplus"]="protonplus"
+  ["protontricks"]="protontricks"
+  ["goverlay"]="goverlay"
+  ["dolphin"]="dolphin"
+  ["yazi"]="yazi"
+  ["nomacs"]="nomacs"
+  ["flatpak"]="flatpak"
+  ["vim"]="vim"
+  ["wget"]="wget"
+  ["pw-viz"]="pw-viz"
+  ["udisks2"]="udisks2"
+  ["rtkit"]="rtkit"
+  ["greetd"]="greetd greetd-tuigreet"
+  ["bibata"]="bibata-cursor-theme"
+  ["quick3d"]="qt6-quick3d"
 )
 
-ui_repeat() {
-  local i out=""
-  for ((i = 0; i < $2; i++)); do out+="$1"; done
-  printf '%s' "$out"
-}
+CATALOG_TERMS=(
+  "+foot|foot|Ligera y rápida (recomendada)"
+  "kitty|kitty|Fácil de usar y con muchas funciones"
+  "alacritty|alacritty|Minimalista y rápida"
+  "wezterm|wezterm|Configurable con Lua"
+  "ghostty|ghostty|Moderna, con aceleración por GPU"
+)
 
-ui_ascii() {
-  local t="$1" pair
-  for pair in á:a é:e í:i ó:o ú:u ü:u ñ:n Á:A É:E Í:I Ó:O Ú:U Ü:U Ñ:N; do
-    t="${t//${pair%%:*}/${pair##*:}}"
+CATALOG_DEV=(
+  "neovim|Neovim|Editor de texto para la terminal"
+  "vscodium|VSCodium|Editor de código (VS Code sin telemetría)"
+  "lazygit|LazyGit|Interfaz de terminal para Git"
+  "github-cli|GitHub CLI|El comando gh para usar GitHub"
+  "jdk21|JDK 21|Java (OpenJDK 21) para desarrollo"
+  "python-pip|Python pip|Instalador de paquetes de Python"
+  "uv|uv|Gestor rápido de paquetes y entornos de Python"
+  "ruff|ruff|Revisor y formateador de código Python"
+  "tree|tree|Muestra las carpetas como un árbol"
+  "ripgrep|ripgrep|Búsqueda muy rápida dentro de archivos"
+)
+
+CATALOG_GAMING=(
+  "lutris|Lutris|Gestor de juegos de varias plataformas"
+  "wine|Wine|Ejecuta programas de Windows"
+  "gamemode|GameMode|Mejora el rendimiento mientras juegas"
+  "mangohud|MangoHud|Muestra FPS y uso del equipo en los juegos"
+  "prismlauncher|PrismLauncher|Lanzador de Minecraft"
+  "protonplus|ProtonPlus|Gestiona versiones de Proton y Wine"
+  "protontricks|Protontricks|Ajustes de Wine para juegos de Steam"
+  "goverlay|GOverlay|Interfaz gráfica para MangoHud y similares"
+)
+
+CATALOG_UTIL=(
+  "dolphin|Dolphin|Administrador de archivos con ventanas"
+  "yazi|Yazi|Administrador de archivos para la terminal"
+  "nomacs|Nomacs|Visor de imágenes"
+  "flatpak|Flatpak|Permite instalar apps en formato Flatpak"
+  "vim|Vim|Editor de texto clásico de terminal"
+  "wget|wget|Descarga archivos desde la terminal"
+  "pw-viz|pw-viz|Muestra las conexiones de audio de PipeWire"
+  "udisks2|udisks2|Montaje de discos y memorias USB"
+  "bibata|Cursor Bibata|Tema de cursor del ratón"
+  "quick3d|Qt Quick 3D|Módulo extra de Qt que antes venía en los extras"
+  "rtkit|rtkit|Prioridad de tiempo real para audio (solo se instala)"
+  "greetd|greetd y tuigreet|Solo se instalan; no se configuran ni se activan"
+)
+
+declare -A EXTRA_LABEL=()
+index_catalog() {
+  local entry id label
+  for entry in "$@"; do
+    entry="${entry#+}"
+    IFS='|' read -r id label _ <<< "$entry"
+    EXTRA_LABEL["$id"]="$label"
   done
-  printf '%s' "$t"
+}
+index_catalog "${CATALOG_TERMS[@]}" "${CATALOG_DEV[@]}" "${CATALOG_GAMING[@]}" "${CATALOG_UTIL[@]}"
+
+ui_labels() {
+  local out="" id
+  for id in "$@"; do out="${out:+$out, }${EXTRA_LABEL[$id]:-$id}"; done
+  printf '%s' "${out:-Ninguno}"
 }
 
-ui_center() {
-  local text="$1" style="${2:-}" left
-  left=$(((UI_WIDTH - ${#text}) / 2))
-  if [ "$left" -lt 0 ]; then left=0; fi
-  printf '%*s%s%s%s\n' "$left" "" "$style" "$text" "$C_RESET"
+extra_packages() {
+  local id p
+  for id in "${SEL_DEV[@]}" "${SEL_GAMING[@]}" "${SEL_UTIL[@]}"; do
+    for p in ${EXTRA_PKGS[$id]:-$id}; do printf '%s\n' "$p"; done
+  done | awk '!seen[$0]++'
 }
 
-ui_pad_center() {
-  local text="$1" width="$2" left right
-  left=$(((width - ${#text}) / 2))
-  if [ "$left" -lt 0 ]; then left=0; fi
-  right=$((width - ${#text} - left))
-  if [ "$right" -lt 0 ]; then right=0; fi
-  printf '%*s%s%*s' "$left" "" "$text" "$right" ""
-}
-
-ui_rule() {
-  printf '\n%s%s%s\n' "$C_DIM" "$(ui_repeat '─' "$UI_WIDTH")" "$C_RESET"
-}
-
-ui_big() {
-  local text scale="${2:-1}" tone="${3:-cyan}" n i r c ch g px width left line row paint
-  local block space gap
-  local colors=() rows=() fallback="$C_CYAN"
-  text="$(ui_ascii "$1")"
-  text="${text^^}"
-  n=${#text}
-  width=$((n * 4 * scale - scale))
-  if [ "$width" -gt "$UI_WIDTH" ] && [ "$scale" -gt 1 ]; then
-    scale=1
-    width=$((n * 4 - 1))
-  fi
-  if [ "$width" -gt "$UI_WIDTH" ]; then
-    printf '\n  %s%s%s\n' "$C_BOLD" "$1" "$C_RESET"
+multi_installed() {
+  local p
+  if ! $IS_ARCH || ! command -v pacman >/dev/null 2>&1; then
+    printf 'false'
     return 0
   fi
-  case "$tone" in
-    green) colors=(82 46 40 34 28); fallback="$C_GREEN" ;;
-    red) colors=(210 203 202 196 160); fallback="$C_RED" ;;
-    yellow) colors=(226 220 214 208 202); fallback="$C_YELLOW" ;;
-    *) colors=(87 51 45 39 33) ;;
-  esac
-  block="$(ui_repeat '█' "$scale")"
-  space="$(ui_repeat ' ' "$scale")"
-  gap="$space"
-  left=$(((UI_WIDTH - width) / 2))
-  printf '\n'
-  for ((r = 0; r < 5; r++)); do
-    line=""
-    for ((i = 0; i < n; i++)); do
-      ch="${text:i:1}"
-      g="${UI_FONT[$ch]:-.../.../.../.../...}"
-      IFS=/ read -ra rows <<< "$g"
-      row="${rows[r]}"
-      for ((c = 0; c < 3; c++)); do
-        px="${row:c:1}"
-        if [ "$px" = "#" ]; then line+="$block"; else line+="$space"; fi
-      done
-      line+="$gap"
-    done
-    if $UI_256; then
-      paint=$'\033[38;5;'"${colors[r]}"'m'
-    else
-      paint="$fallback"
-    fi
-    printf '%*s%s%s%s\n' "$left" "" "$paint" "$line" "$C_RESET"
-  done
-}
-
-ui_hero() {
-  ui_big "$1" 2 "${3:-cyan}"
-  printf '\n'
-  ui_center "$2" "$C_DIM"
-  printf '\n'
-}
-
-ui_bar() {
-  local cur="$1" tot="$2" width=24 filled
-  if [ "$tot" -le 0 ]; then return 0; fi
-  filled=$((cur * width / tot))
-  if [ "$filled" -gt "$width" ]; then filled="$width"; fi
-  printf '%s%s%s%s%s %s%d%%%s' "$C_GREEN" "$(ui_repeat '█' "$filled")" "$C_DIM" \
-    "$(ui_repeat '░' $((width - filled)))" "$C_RESET" "$C_BOLD" $((cur * 100 / tot)) "$C_RESET"
-}
-
-ui_phase() {
-  local big="${2:-$1}"
-  ui_rule
-  ui_big "$big" 1 cyan
-  if [ "$UI_PHASE_TOTAL" -gt 0 ]; then
-    UI_PHASE=$((UI_PHASE + 1))
-    printf '\n  %sFase %s de %s%s   %s\n' "$C_BOLD" "$UI_PHASE" "$UI_PHASE_TOTAL" "$C_RESET" \
-      "$(ui_bar "$UI_PHASE" "$UI_PHASE_TOTAL")"
-  fi
-  printf '\n'
-}
-
-ui_step() {
-  UI_STEP=$((UI_STEP + 1))
-  printf '\n%s%s▶ PASO %s de %s · %s%s\n' "$C_BOLD" "$C_CYAN" "$UI_STEP" "$UI_TOTAL" "$1" "$C_RESET"
-  printf '  %s\n' "$(ui_bar "$UI_STEP" "$UI_TOTAL")"
-}
-
-ui_intro() {
-  local line
-  for line in "$@"; do
-    printf '  %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
-  done
-}
-
-ui_task() { printf '  %s•%s %s\n' "$C_BLUE" "$C_RESET" "$1"; }
-ui_ok() { printf '  %s✓%s %s\n' "$C_GREEN" "$C_RESET" "$1"; }
-ui_warn() { printf '  %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$1"; }
-ui_err() { printf '  %s✗%s %s\n' "$C_RED" "$C_RESET" "$1"; }
-ui_info() { printf '  %si%s %s%s%s\n' "$C_BLUE" "$C_RESET" "$C_DIM" "$1" "$C_RESET"; }
-ui_more() { printf '      %s\n' "$1"; }
-
-ui_yn() {
-  if "$1"; then printf 'Sí'; else printf 'No'; fi
-}
-
-ui_row() {
-  local label="$1" value="$2" dots style
-  dots=$((34 - ${#label}))
-  if [ "$dots" -lt 3 ]; then dots=3; fi
-  case "$value" in
-    "Sí") style="$C_GREEN$C_BOLD" ;;
-    "No") style="$C_DIM" ;;
-    *) style="$C_CYAN$C_BOLD" ;;
-  esac
-  printf '    %s%s%s %s%s%s %s%s%s\n' "$C_BOLD" "$label" "$C_RESET" "$C_DIM" \
-    "$(ui_repeat '·' $((dots - 1)))" "$C_RESET" "$style" "$value" "$C_RESET"
-}
-
-ui_cursor_hide() {
-  if $UI_TTY; then printf '\033[?25l'; fi
-}
-
-ui_cursor_show() {
-  if $UI_TTY; then printf '\033[?25h'; fi
-}
-
-ui_key() {
-  local k rest=""
-  if ! IFS= read -rsn1 k; then
-    UI_KEY="eof"
-    return 0
-  fi
-  case "$k" in
-    $'\e')
-      IFS= read -rsn2 -t 0.05 rest || true
-      case "$rest" in
-        '[A') UI_KEY="up" ;;
-        '[B') UI_KEY="down" ;;
-        '[C') UI_KEY="right" ;;
-        '[D') UI_KEY="left" ;;
-        *) UI_KEY="esc" ;;
-      esac
-      ;;
-    "") UI_KEY="enter" ;;
-    $'\t') UI_KEY="tab" ;;
-    *) UI_KEY="$k" ;;
-  esac
-}
-
-ui_auto() {
-  [ "${ASSUME_YES:-false}" = true ] || [ "${QUICK:-false}" = true ]
-}
-
-ui_question() {
-  local title="$1" line
-  shift
-  printf '\n  %s?%s %s%s%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD" "$title" "$C_RESET"
-  for line in "$@"; do
-    printf '    %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
-  done
-}
-
-ui_button_line() {
-  local row="$1" active="$2" label="$3" bg="$4" text
-  case "$row" in
-    0) text='╭──────────────╮' ;;
-    1)
-      if [ "$active" = true ]; then label="▶ $label ◀"; else label="  $label  "; fi
-      text="│$(ui_pad_center "$label" 14)│"
-      ;;
-    *) text='╰──────────────╯' ;;
-  esac
-  if [ "$active" = true ]; then
-    printf '%s%s%s' "$bg" "$C_BOLD" "$text"
-  else
-    printf '%s%s' "$C_DIM" "$text"
-  fi
-  printf '%s' "$C_RESET"
-}
-
-ui_buttons() {
-  local sel="$1" redraw="$2" final="$3" row yes_on=false no_on=false
-  if [ "$sel" -eq 0 ]; then yes_on=true; else no_on=true; fi
-  if [ "$redraw" = true ]; then printf '\033[4A'; fi
-  for row in 0 1 2; do
-    printf '\r\033[2K      %s    %s\n' \
-      "$(ui_button_line "$row" "$yes_on" "SÍ" "$C_BG_GREEN")" \
-      "$(ui_button_line "$row" "$no_on" "NO" "$C_BG_RED")"
-  done
-  if [ "$final" = true ]; then
-    if [ "$sel" -eq 0 ]; then
-      printf '\r\033[2K    %s✓ Elegiste: Sí%s\n' "$C_GREEN" "$C_RESET"
-    else
-      printf '\r\033[2K    %s✓ Elegiste: No%s\n' "$C_DIM" "$C_RESET"
-    fi
-  else
-    printf '\r\033[2K    %s←/→ elegir · Enter confirmar · S / N atajo%s\n' "$C_DIM" "$C_RESET"
-  fi
-}
-
-ask_yes_no() {
-  local title="$1" def="$2" sel=0 drawn=false reply hint
-  shift 2
-  ui_question "$title" "$@"
-  if ui_auto; then
-    printf '    %s› respuesta automática: %s%s\n' "$C_YELLOW" "$([ "$def" = y ] && echo Sí || echo No)" "$C_RESET"
-    if [ "$def" = "y" ]; then return 0; else return 1; fi
-  fi
-  if ! $UI_TTY; then
-    if [ "$def" = "y" ]; then hint="S/n"; else hint="s/N"; fi
-    while true; do
-      read -r -p "    ${C_YELLOW}›${C_RESET} [$hint] " reply || { echo; return 1; }
-      case "${reply,,}" in
-        "") if [ "$def" = "y" ]; then return 0; else return 1; fi ;;
-        s|si|sí|y|yes) return 0 ;;
-        n|no) return 1 ;;
-        *) ui_warn "Responde s (sí) o n (no)." ;;
-      esac
-    done
-  fi
-  if [ "$def" != "y" ]; then sel=1; fi
-  ui_cursor_hide
-  while true; do
-    ui_buttons "$sel" "$drawn" false
-    drawn=true
-    ui_key
-    case "$UI_KEY" in
-      left|up) sel=0 ;;
-      right|down) sel=1 ;;
-      tab) sel=$((1 - sel)) ;;
-      s|S|y|Y) sel=0; break ;;
-      n|N) sel=1; break ;;
-      enter) break ;;
-      eof) sel=1; break ;;
-    esac
-  done
-  ui_buttons "$sel" true true
-  ui_cursor_show
-  if [ "$sel" -eq 0 ]; then return 0; else return 1; fi
-}
-
-ui_menu_draw() {
-  local sel="$1" redraw="$2" final="$3" count="$4" i label inner pad
-  shift 4
-  local options=("$@")
-  inner=$((UI_WIDTH - 8))
-  if [ "$redraw" = true ]; then printf '\033[%dA' $((count + 1)); fi
-  for ((i = 0; i < count; i++)); do
-    label="${options[$i]}"
-    pad=$((inner - ${#label}))
-    if [ "$pad" -lt 0 ]; then pad=0; fi
-    if [ "$i" -eq "$sel" ]; then
-      printf '\r\033[2K    %s%s ▶ %d  %s%*s%s\n' "$C_BG_CYAN" "$C_BOLD" $((i + 1)) "$label" "$pad" "" "$C_RESET"
-    else
-      printf '\r\033[2K      %s%d%s  %s\n' "$C_DIM" $((i + 1)) "$C_RESET" "$label"
+  for p in ${EXTRA_PKGS[$1]:-$1}; do
+    if ! pacman -Qq "$p" >/dev/null 2>&1; then
+      printf 'false'
+      return 0
     fi
   done
-  if [ "$final" = true ]; then
-    printf '\r\033[2K    %s✓ Elegiste: %s%s\n' "$C_GREEN" "${options[$sel]}" "$C_RESET"
-  else
-    printf '\r\033[2K    %s↑/↓ moverte · Enter elegir · 1-%d atajo%s\n' "$C_DIM" "$count" "$C_RESET"
-  fi
-}
-
-ask_choice() {
-  local var="$1" title="$2" def="$3" reply i marker sel drawn=false count
-  local help=() options=()
-  shift 3
-  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
-    help+=("$1")
-    shift
-  done
-  if [ "$#" -gt 0 ]; then shift; fi
-  options=("$@")
-  count=${#options[@]}
-  sel=$((def - 1))
-
-  ui_question "$title" "${help[@]}"
-
-  if ui_auto; then
-    printf '    %s› respuesta automática: %s%s\n' "$C_YELLOW" "${options[$sel]}" "$C_RESET"
-    printf -v "$var" '%s' "${options[$sel]}"
-    return 0
-  fi
-  if ! $UI_TTY; then
-    for ((i = 0; i < count; i++)); do
-      marker=""
-      if [ "$i" -eq "$sel" ]; then marker=" ${C_DIM}(sugerida)${C_RESET}"; fi
-      printf '    %s%d)%s %s%s\n' "$C_YELLOW" $((i + 1)) "$C_RESET" "${options[$i]}" "$marker"
-    done
-    while true; do
-      read -r -p "    ${C_YELLOW}›${C_RESET} Número [$def]: " reply || { echo; reply=""; }
-      reply="${reply:-$def}"
-      if [[ "$reply" =~ ^[0-9]+$ ]] && [ "$reply" -ge 1 ] && [ "$reply" -le "$count" ]; then
-        printf -v "$var" '%s' "${options[$((reply - 1))]}"
-        return 0
-      fi
-      ui_warn "Escribe un número entre 1 y $count."
-    done
-  fi
-  ui_cursor_hide
-  while true; do
-    ui_menu_draw "$sel" "$drawn" false "$count" "${options[@]}"
-    drawn=true
-    ui_key
-    case "$UI_KEY" in
-      up) sel=$(((sel + count - 1) % count)) ;;
-      down|tab) sel=$(((sel + 1) % count)) ;;
-      enter) break ;;
-      eof) break ;;
-      [1-9])
-        if [ "$UI_KEY" -le "$count" ]; then sel=$((UI_KEY - 1)); break; fi
-        ;;
-    esac
-  done
-  ui_menu_draw "$sel" true true "$count" "${options[@]}"
-  ui_cursor_show
-  printf -v "$var" '%s' "${options[$sel]}"
+  printf 'true'
 }
 
 # ── Cuestionario ──
-ui_wizard_section() {
-  WIZ_INDEX=$((WIZ_INDEX + 1))
-  printf '\n%s%s┃ SECCIÓN %s de %s · %s%s\n' "$C_BOLD" "$C_CYAN" "$WIZ_INDEX" "$WIZ_TOTAL" "$1" "$C_RESET"
-  printf '  %s\n' "$(ui_bar "$WIZ_INDEX" "$WIZ_TOTAL")"
-}
-
 show_about() {
   ui_phase "Qué incluye" "INCLUYE"
   ui_intro \
-    "• Enlaces a tu configuración: Hyprland, OozeShell, terminales, rofi, waybar y más." \
+    "• Instala tu escritorio: Hyprland (ventanas) y OozeShell (barra, lanzador, notificaciones...)." \
+    "• Enlaza tus configuraciones desde ~/dotfiles: no copia ni borra tus archivos." \
     "• OozeShell: se descomprime OozeShell.zip en ~/dotfiles/.config/quickshell." \
+    "• Opcional: terminales, herramientas de desarrollo, juegos y utilidades (tú eliges)." \
     "• Opcional: núcleo nativo (C++) y motor de fondos OozeWalls (Rust)." \
-    "• En Arch: instala los paquetes con pacman y el AUR. En NixOS: solo enlaza," \
-    "  y deja la lista de dependencias en NixOSInstallation.md." \
+    "• En Arch y CachyOS instala los programas solo. En NixOS solo enlaza y deja la lista" \
+    "  de dependencias en NixOSInstallation.md." \
     "• Nada se borra: lo que ya exista se respalda como nombre.bak-<fecha>."
 }
 
 on_exit() {
   if [ -n "$SUDO_PID" ]; then kill "$SUDO_PID" 2>/dev/null || true; fi
-  ui_cursor_show
+  ui_restore
+}
+on_error() {
+  local code="$1" line="$2"
+  [ "$BASHPID" = "$$" ] || return 0
+  ui_restore
+  echo
+  ui_err "El instalador se detuvo por un error (código $code, línea $line)."
+  ui_more "No se borró nada tuyo. Puedes volver a ejecutarlo: omite lo que ya está instalado."
+  ui_more "Si el problema se repite, mira DotDocs/Problemas.md."
 }
 trap on_exit EXIT
+trap 'on_error $? $LINENO' ERR
 trap 'exit 130' INT
 
 # ── Utilidades ──
@@ -524,8 +224,13 @@ resolve_conflict() {
 }
 
 sudo_keepalive_start() {
+  if ! sudo -n true 2>/dev/null; then
+    ui_info "Ahora te pedirá tu contraseña de usuario (la misma con la que inicias sesión)."
+    ui_more "Al escribirla no se ve nada en pantalla, ni asteriscos: es normal. Escríbela y pulsa Enter."
+  fi
   if ! sudo -v; then
-    ui_err "Falló la autenticación de sudo."
+    ui_err "No se obtuvieron permisos de administrador."
+    ui_more "Revisa que la contraseña sea correcta y que tu usuario pueda usar sudo (grupo wheel)."
     exit 1
   fi
   ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) &
@@ -775,8 +480,9 @@ install_oozewalls() {
   ui_task "Compilando el motor OozeWalls"
 
   if $IS_ARCH; then
-    install_pkgs base-devel pkgconf mpv wayland libxkbcommon mesa libglvnd fontconfig freetype2 \
-      libx11 libxcursor libxrandr libxi xdg-desktop-portal xdg-desktop-portal-gtk
+    install_pkgs base-devel pkgconf mpv wayland libxkbcommon libxkbcommon-x11 libxcb mesa libglvnd \
+      fontconfig freetype2 libx11 libxcursor libxrandr libxi desktop-file-utils \
+      xdg-desktop-portal xdg-desktop-portal-gtk
     if ! ensure_rust; then
       ui_warn "No se pudo dejar Rust listo (pacman y rustup fallaron)."
       ui_more "Prueba a mano:  sudo pacman -Syu rust   (o: rustup default stable)"
@@ -832,6 +538,25 @@ detect_layouts() {
   printf '%s\n' "$l"
 }
 
+enable_greetd() {
+  local alias_target
+  if ! grep -qs 'oozelogin' /etc/greetd/config.toml 2>/dev/null; then
+    ui_warn "/etc/greetd/config.toml no apunta a OozeLogin."
+    return 1
+  fi
+  sudo systemctl enable --force greetd.service || return 1
+  if ! systemctl is-enabled greetd.service >/dev/null 2>&1; then
+    ui_warn "greetd.service no quedó activado."
+    return 1
+  fi
+  alias_target="$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || true)"
+  case "$alias_target" in
+    */greetd.service) ui_ok "display-manager.service apunta a greetd" ;;
+    *) ui_warn "display-manager.service apunta a: ${alias_target:-nada}. Revisa con: systemctl status display-manager" ;;
+  esac
+  return 0
+}
+
 install_oozelogin() {
   local ok=false
   if ! $OPT_OOZELOGIN; then
@@ -856,29 +581,242 @@ install_oozelogin() {
     return 0
   fi
 
-  ui_task "Instalando OozeLogin y activando greetd (teclado: $OOZELOGIN_LAYOUTS)"
-  if bash "$OOZELOGIN_SRC/install.sh" --compositor hyprland --layouts "$OOZELOGIN_LAYOUTS" --sync --enable; then
+  ui_task "Instalando dependencias de OozeLogin"
+  install_pkgs greetd greetd-tuigreet polkit python curl procps-ng qt6-wayland make hyprland
+  install_first quickshell quickshell-git
+
+  ui_task "Instalando OozeLogin (teclado: $OOZELOGIN_LAYOUTS)"
+  if sudo bash "$OOZELOGIN_SRC/install.sh" --compositor hyprland --layouts "$OOZELOGIN_LAYOUTS" --sync; then
     ok=true
+  fi
+
+  if $ok; then
+    enable_greetd || ok=false
   fi
 
   if $ok; then
     OOZELOGIN_OK=true
     ui_ok "OozeLogin instalado; greetd quedó activado para el próximo arranque"
   else
-    ui_warn "OozeLogin no se instaló. Reintenta con:  bash $OOZELOGIN_SRC/install.sh --compositor hyprland --layouts $OOZELOGIN_LAYOUTS --sync --enable"
+    ui_warn "OozeLogin no quedó completo. Reintenta con:  sudo bash $OOZELOGIN_SRC/install.sh --compositor hyprland --layouts $OOZELOGIN_LAYOUTS --sync --enable"
+    ui_more "y luego:  sudo systemctl enable --force greetd.service"
     FAILED+=("oozelogin (instalación)")
   fi
   return 0
 }
 
 # ── CachyOS ──
-is_cachyos() {
-  [ -r /etc/os-release ] && (. /etc/os-release && [ "${ID:-}" = "cachyos" ])
+distro_field() {
+  [ -r /etc/os-release ] || return 0
+  ( . /etc/os-release; eval "printf '%s' \"\${$1:-}\"" )
 }
 
-# ── Modo prueba ──
+is_cachyos() {
+  local id like host
+  id="$(distro_field ID)"
+  like="$(distro_field ID_LIKE)"
+  case " $id $like " in *" cachyos "*) return 0 ;; esac
+  [ -e /etc/cachyos-release ] && return 0
+  if command -v pacman >/dev/null 2>&1 && pacman -Qq cachyos-settings >/dev/null 2>&1; then return 0; fi
+  host="$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true)"
+  [ "$host" = "cachyos" ]
+}
+
+is_arch_family() {
+  local id like
+  command -v pacman >/dev/null 2>&1 || return 1
+  [ -f /etc/arch-release ] && return 0
+  id="$(distro_field ID)"
+  like="$(distro_field ID_LIKE)"
+  case " $id $like " in *" arch "*|*" cachyos "*|*" endeavouros "*|*" manjaro "*) return 0 ;; esac
+  is_cachyos
+}
+
+cachyos_host_tip() {
+  local host
+  is_cachyos || return 0
+  host="$(hostname 2>/dev/null || true)"
+  if [ "$host" != "cachyos" ]; then
+    ui_info "Recomendación: en instalaciones nuevas de CachyOS deja el nombre del equipo (host) como 'cachyos'."
+    ui_more "Así el instalador reconoce la distro sin dudas. Tu host actual: ${host:-desconocido}."
+    ui_more "Para cambiarlo:  sudo hostnamectl set-hostname cachyos"
+  else
+    ui_ok "Host 'cachyos': la distro se detecta sin ambigüedad"
+  fi
+}
+
+setup_icon_theme() {
+  local theme="" t f d
+  for t in Papirus-Dark Papirus Adwaita; do
+    if [ -d "/usr/share/icons/$t" ]; then theme="$t"; break; fi
+  done
+  if [ -z "$theme" ]; then
+    ui_warn "No hay ningún tema de iconos instalado (Papirus o Adwaita); las apps pueden verse sin icono."
+    return 0
+  fi
+  for d in gtk-3.0 gtk-4.0; do
+    f="$HOME/.config/$d/settings.ini"
+    mkdir -p "$(dirname "$f")"
+    if [ ! -f "$f" ]; then
+      printf '[Settings]\ngtk-icon-theme-name=%s\n' "$theme" > "$f"
+    elif ! grep -q '^gtk-icon-theme-name=' "$f"; then
+      if grep -q '^\[Settings\]' "$f"; then
+        sed -i "/^\[Settings\]/a gtk-icon-theme-name=$theme" "$f"
+      else
+        printf '\n[Settings]\ngtk-icon-theme-name=%s\n' "$theme" >> "$f"
+      fi
+    fi
+  done
+  f="$HOME/.config/qt6ct/qt6ct.conf"
+  mkdir -p "$(dirname "$f")"
+  if [ ! -f "$f" ]; then
+    printf '[Appearance]\nicon_theme=%s\n' "$theme" > "$f"
+  elif ! grep -q '^icon_theme=' "$f"; then
+    if grep -q '^\[Appearance\]' "$f"; then
+      sed -i "/^\[Appearance\]/a icon_theme=$theme" "$f"
+    else
+      printf '\n[Appearance]\nicon_theme=%s\n' "$theme" >> "$f"
+    fi
+  fi
+  ui_ok "Tema de iconos configurado: $theme"
+}
+
+# ── Sistema y comprobaciones previas ──
+is_nixos() {
+  [ -e /etc/NIXOS ] && return 0
+  [ "$(distro_field ID)" = "nixos" ]
+}
+
+detect_system() {
+  if is_arch_family; then
+    SYSTEM_KIND="arch"
+    IS_ARCH=true
+    if is_cachyos; then SYSTEM_LABEL="CachyOS (base Arch)"; else SYSTEM_LABEL="Arch Linux"; fi
+    ui_ok "Sistema detectado: $SYSTEM_LABEL"
+    cachyos_host_tip
+  elif is_nixos; then
+    SYSTEM_KIND="nixos"
+    SYSTEM_LABEL="NixOS"
+    ui_ok "Sistema detectado: NixOS"
+    ui_info "En NixOS no se instalan paquetes: se enlazan las configuraciones y la lista"
+    ui_more "de dependencias queda en $NIXOS_MD."
+  else
+    SYSTEM_KIND="other"
+    SYSTEM_LABEL="$(distro_field PRETTY_NAME)"
+    ui_warn "Tu sistema (${SYSTEM_LABEL:-desconocido}) no está soportado por el instalador automático."
+    ui_more "Solo Arch, CachyOS y NixOS están probados."
+    ui_more "Puedo enlazar tus configuraciones sin instalar ningún programa; las dependencias"
+    ui_more "tendrás que instalarlas a mano siguiendo la lista de $NIXOS_MD."
+    if ! ask_yes_no "¿Continuar solo con los enlaces de configuración?" n \
+      "No se instalará ningún programa y el escritorio puede no arrancar sin sus dependencias."; then
+      ui_info "Cancelado. No se cambió nada."
+      exit 0
+    fi
+    SYSTEM_LABEL="${SYSTEM_LABEL:-Otra distro} (solo enlaces)"
+  fi
+}
+
+ensure_dotfiles() {
+  if [ -d "$DOTFILES" ]; then
+    ui_ok "Carpeta de dotfiles encontrada: $DOTFILES"
+    return 0
+  fi
+  if [ -f "$SCRIPT_DIR/OozeShell.zip" ] && [ -f "$SCRIPT_DIR/install-oozedots.sh" ]; then
+    ui_warn "Esta carpeta está en $SCRIPT_DIR, pero el instalador espera encontrarla en $DOTFILES."
+    if $DRY_RUN; then
+      ui_info "Modo prueba: no se crea el acceso directo. Ejecuta sin --dry-run para continuar."
+      exit 0
+    fi
+    if ask_yes_no "¿Creo un acceso directo en $DOTFILES que apunte a esta carpeta?" y \
+      "No mueve ni copia nada: solo crea un enlace, así no tienes que escribir comandos."; then
+      ln -s "$SCRIPT_DIR" "$DOTFILES"
+      ui_ok "Listo: $DOTFILES -> $SCRIPT_DIR"
+      return 0
+    fi
+  fi
+  ui_err "No se encontró la carpeta de los dotfiles: $DOTFILES"
+  ui_more "El instalador necesita que los dotfiles estén en esa ruta. Descárgalos con:"
+  ui_more "  git clone https://github.com/oozeux/oozedots.git ~/dotfiles"
+  ui_more "y vuelve a ejecutar:  bash ~/dotfiles/install-oozedots.sh"
+  exit 1
+}
+
+check_internet() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 8 -o /dev/null https://archlinux.org 2>/dev/null
+  elif command -v ping >/dev/null 2>&1; then
+    ping -c1 -W3 1.1.1.1 >/dev/null 2>&1
+  else
+    return 0
+  fi
+}
+
+preflight_checks() {
+  local avail_kb
+  if $IS_ARCH; then
+    if ! command -v sudo >/dev/null 2>&1; then
+      ui_err "Falta 'sudo', que el instalador usa para instalar programas."
+      ui_more "Entra como administrador (root) e instálalo con:  pacman -S sudo"
+      ui_more "Después añade tu usuario al grupo wheel y vuelve a ejecutar el instalador."
+      exit 1
+    fi
+    if check_internet; then
+      ui_ok "Conexión a internet disponible"
+    else
+      ui_warn "No hay conexión a internet."
+      ui_more "Conéctate a una red (Wi-Fi o cable) y vuelve a ejecutar el instalador."
+      if $DRY_RUN; then
+        ui_more "Modo prueba: se continúa de todos modos."
+      elif ! ask_yes_no "¿Continuar de todos modos?" n \
+        "Sin internet la instalación fallará al descargar los programas."; then
+        ui_info "Cancelado. No se cambió nada."
+        exit 1
+      fi
+    fi
+  fi
+  avail_kb="$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [[ "$avail_kb" =~ ^[0-9]+$ ]]; then
+    if [ "$avail_kb" -lt "$MIN_FREE_KB" ]; then
+      ui_warn "Poco espacio libre: $((avail_kb / 1048576)) GB (se recomiendan al menos $((MIN_FREE_KB / 1048576)) GB)."
+      if ! $DRY_RUN && ! ask_yes_no "¿Continuar de todos modos?" n \
+        "Si el disco se llena a mitad de la instalación, quedará incompleta."; then
+        ui_info "Cancelado. No se cambió nada."
+        exit 1
+      fi
+    else
+      ui_ok "Espacio libre suficiente: $((avail_kb / 1048576)) GB"
+    fi
+  fi
+}
+
+# ── Conflictos y modo prueba ──
+list_config_items() {
+  sed -n '/^config_items=(/,/^)/p' "${BASH_SOURCE[0]}" | grep -o '"[^"]*"' | tr -d '"'
+}
+
+show_conflicts() {
+  local item target src found=false
+  ui_task "Configuraciones que ya existen en tu equipo y NO son enlaces a los dotfiles:"
+  while IFS= read -r item; do
+    target="$HOME/.config/$item"
+    src="$DOTFILES/.config/$item"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      if [ -L "$target" ] && [ "$(readlink "$target")" = "$src" ]; then continue; fi
+      found=true
+      ui_more "$target  ->  política elegida: $CONFLICT_CHOICE"
+    fi
+  done < <(list_config_items)
+  target="$HOME/.zshrc"
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    if ! { [ -L "$target" ] && [ "$(readlink "$target")" = "$DOTFILES/.zshrc" ]; }; then
+      found=true
+      ui_more "$target  ->  política elegida: $CONFLICT_CHOICE"
+    fi
+  fi
+  if ! $found; then ui_more "Ninguna: no habría conflictos."; fi
+}
+
 show_plan() {
-  local item target found=false
   ui_phase "Plan" "PLAN"
   ui_intro "Esto es lo que haría el instalador. No se aplicó nada."
   echo
@@ -886,11 +824,13 @@ show_plan() {
     if [ -z "$AUR_HELPER" ] && $OPT_PARU; then ui_task "Instalar el ayudante del AUR: paru"; fi
     if $OPT_UPDATE; then ui_task "Actualizar el sistema (sudo pacman -Syu)"; fi
     ui_task "Instalar los paquetes base (solo los que falten)"
-    if [ "$TERM_CHOICE" != "$TERM_SKIP" ]; then ui_task "Instalar la terminal: $TERM_CHOICE"; fi
+    if [ "${#TERMS_SELECTED[@]}" -gt 0 ]; then ui_task "Instalar terminales: $(ui_labels "${TERMS_SELECTED[@]}")"; fi
     if $OPT_SERVICES; then ui_task "Activar NetworkManager, Bluetooth y power-profiles-daemon"; fi
     if $OPT_WAYBAR; then ui_task "Instalar Waybar"; fi
     if $INSTALL_LEGACY; then ui_task "Instalar swaync, swayosd y wlogout"; fi
-    if $OPT_EXTRAS; then ui_task "Instalar el paquete de extras"; fi
+    if [ "${#SEL_DEV[@]}" -gt 0 ]; then ui_task "Instalar herramientas de desarrollo: $(ui_labels "${SEL_DEV[@]}")"; fi
+    if [ "${#SEL_GAMING[@]}" -gt 0 ]; then ui_task "Instalar programas para juegos: $(ui_labels "${SEL_GAMING[@]}")"; fi
+    if [ "${#SEL_UTIL[@]}" -gt 0 ]; then ui_task "Instalar utilidades: $(ui_labels "${SEL_UTIL[@]}")"; fi
     if $OPT_SUWAYOMI; then ui_task "Instalar Suwayomi y crear su servicio de usuario"; fi
     if $HAS_NVIDIA; then ui_task "Activar las variables de Nvidia en env.lua (con respaldo)"; fi
   else
@@ -903,18 +843,31 @@ show_plan() {
   if $OPT_OOZELOGIN; then ui_task "Descargar OozeLogin en $OOZELOGIN_SRC, instalarlo y activar greetd"; fi
   if $OPT_CACHYEAC; then ui_task "Enlazar el asistente cachyeac y el comando play-fortnite (zsh)"; fi
   echo
-  ui_task "Configuraciones de ~/.config que ya existen y NO son enlaces a los dotfiles:"
-  while IFS= read -r item; do
-    target="$HOME/.config/$item"
-    if [ -e "$target" ] || [ -L "$target" ]; then
-      if [ -L "$target" ] && [ "$(readlink "$target")" = "$DOTFILES/.config/$item" ]; then continue; fi
-      found=true
-      ui_more "$target  ->  política elegida: $CONFLICT_CHOICE"
-    fi
-  done < <(sed -n '/^config_items=(/,/^)/p' "$0" | grep -o '"[^"]*"' | tr -d '"')
-  if ! $found; then ui_more "Ninguna: no habría conflictos."; fi
+  show_conflicts
   echo
   ui_info "Para instalar de verdad, ejecuta el instalador sin --dry-run."
+}
+
+reset_choices() {
+  OPT_PARU=false
+  OPT_UPDATE=false
+  OPT_SERVICES=false
+  OPT_WAYBAR=false
+  OPT_SUWAYOMI=false
+  OPT_SUWAYOMI_START=false
+  OPT_NATIVE=false
+  OPT_OOZEWALLS=false
+  OPT_OOZELOGIN=false
+  OPT_CACHYEAC=false
+  INSTALL_LEGACY=false
+  HAS_NVIDIA=false
+  TERMS_SELECTED=()
+  SEL_DEV=()
+  SEL_GAMING=()
+  SEL_UTIL=()
+  OOZELOGIN_LAYOUTS="us"
+  CONFLICT_POLICY="ask"
+  CONFLICT_CHOICE=""
 }
 
 # ── Argumentos ──
@@ -926,6 +879,8 @@ for arg in "$@"; do
       printf 'Uso: %s [-y|--yes] [-n|--dry-run]\n' "$0"
       printf '  -y, --yes       acepta la respuesta sugerida en todas las preguntas (sin preguntar)\n'
       printf '  -n, --dry-run   modo prueba: hace las preguntas y muestra el plan, sin cambiar nada\n'
+      printf '\nAspecto: OOZE_UI=rich|vt|ascii|plain lo fuerza (por defecto se detecta solo);\n'
+      printf 'NO_COLOR quita los colores. En la consola de Linux (TTY) se elige vt.\n'
       exit 0
       ;;
     *)
@@ -937,24 +892,26 @@ done
 
 # ── Bienvenida y comprobaciones ──
 ui_hero "OOZEDOTS" "Instalador interactivo · Hyprland + OozeShell"
+ui_intro \
+  "Este asistente instala tu escritorio paso a paso. No necesitas saber de Linux." \
+  "Tarda entre 15 y 30 minutos. No se cambia nada hasta que tú lo confirmes." \
+  "Si algo falla puedes volver a ejecutarlo: omite lo que ya está instalado."
+echo
 if $DRY_RUN; then ui_warn "MODO PRUEBA: se harán las preguntas, pero no se cambiará nada."; fi
 
 if [ "$(id -u)" -eq 0 ]; then
-  ui_err "No ejecutes este instalador como root (makepkg se niega y los enlaces"
-  ui_more "terminarían en /root). Úsalo con tu usuario normal; sudo se pide solo"
-  ui_more "donde hace falta."
+  ui_err "No ejecutes este instalador como administrador (root)."
+  ui_more "Ábrelo con tu usuario normal y sin 'sudo': él pedirá permisos solo donde haga falta."
+  ui_more "Usa:  bash ~/dotfiles/install-oozedots.sh"
   exit 1
 fi
 
-if [ ! -d "$DOTFILES" ]; then
-  ui_err "No se encontró la carpeta de los dotfiles: $DOTFILES"
-  exit 1
-fi
-ui_ok "Carpeta de dotfiles encontrada: $DOTFILES"
+ensure_dotfiles
 
 if [ ! -f "$ZIP_FILE" ]; then
-  ui_err "No se encontró $ZIP_FILE"
-  ui_more "Ponlo ahí y vuelve a ejecutar el instalador."
+  ui_err "No se encontró $(basename "$ZIP_FILE") dentro de $DOTFILES"
+  ui_more "Parece que la descarga quedó incompleta. Descarga los dotfiles de nuevo con:"
+  ui_more "  git clone https://github.com/oozeux/oozedots.git ~/dotfiles"
   exit 1
 fi
 ui_ok "Encontrado $(basename "$ZIP_FILE")"
@@ -971,11 +928,16 @@ if [ -L "$HOME/.config/hypr" ] && [ "$(readlink "$HOME/.config/hypr")" = "$DOTFI
   ui_more "Para actualizar normalmente usa:  bash ~/dotfiles/update-oozedots.sh"
 fi
 
+detect_system
+preflight_checks
+
 # ── Menú principal ──
 if ! $ASSUME_YES && $UI_TTY; then
   while true; do
     ask_choice MENU_CHOICE "¿Qué quieres hacer?" 1 \
-      "Muévete con las flechas y pulsa Enter." \
+      "Muévete con las flechas ($G_UD) y pulsa Enter." \
+      "Rápida: sin preguntas técnicas, con las opciones recomendadas." \
+      "Personalizada: tú eliges terminales, programas extra y más." \
       -- "Instalación rápida (recomendada)" "Instalación personalizada" "Ver qué incluye el instalador" "Salir"
     case "$MENU_CHOICE" in
       "Instalación rápida"*) QUICK=true; break ;;
@@ -987,216 +949,214 @@ if ! $ASSUME_YES && $UI_TTY; then
 fi
 
 # ── Cuestionario ──
-ui_phase "Cuestionario" "CUESTIONARIO"
-ui_intro \
-  "No se cambia nada hasta que confirmes el resumen final." \
-  "Pulsa Enter para aceptar la opción marcada."
-if $ASSUME_YES; then
-  ui_info "Modo sin preguntas: cada pregunta recibe su respuesta sugerida."
-elif $QUICK; then
-  ui_info "Modo rápido: se usan las respuestas sugeridas; las verás en el resumen."
-fi
+run_wizard() {
+  WIZ_INDEX=0
+  if $IS_ARCH; then WIZ_TOTAL=6; else WIZ_TOTAL=4; fi
 
-if [ -f /etc/arch-release ] && command -v pacman >/dev/null 2>&1; then
-  ARCH_DETECTED=true
-fi
-
-if $ARCH_DETECTED; then
-  ARCH_DEFAULT="y"
-  ARCH_NOTE="Detectado: Arch Linux."
-else
-  ARCH_DEFAULT="n"
-  ARCH_NOTE="Detectado: esto no parece Arch Linux."
-fi
-
-if ask_yes_no "¿Estás instalando en Arch Linux?" "$ARCH_DEFAULT" \
-  "$ARCH_NOTE" \
-  "Sí: los paquetes se instalan solos con pacman y el AUR." \
-  "No (NixOS u otra distro): solo se enlazan las configuraciones y la lista de" \
-  "dependencias se guarda en $NIXOS_MD."; then
-  IS_ARCH=true
-  if ! $ARCH_DETECTED; then
-    ui_warn "No hay /etc/arch-release o falta pacman."
-    ask_yes_no "¿Continuar con el camino de Arch de todos modos?" n \
-      "Fallará en la primera llamada a pacman si esto no es Arch." || exit 1
+  ui_phase "Cuestionario" "CUESTIONARIO"
+  ui_intro \
+    "No se cambia nada hasta que confirmes el resumen final." \
+    "Pulsa Enter para aceptar la opción marcada."
+  if $ASSUME_YES; then
+    ui_info "Modo sin preguntas: cada pregunta recibe su respuesta sugerida."
+  elif $QUICK; then
+    ui_info "Modo rápido: se usan las respuestas sugeridas; las verás en el resumen."
   fi
-fi
 
-if $IS_ARCH; then WIZ_TOTAL=5; else WIZ_TOTAL=4; fi
-
-ui_wizard_section "Sistema"
-if $IS_ARCH; then
-  for h in paru yay; do
-    if command -v "$h" >/dev/null 2>&1; then AUR_HELPER="$h"; break; fi
-  done
-  if [ -n "$AUR_HELPER" ]; then
-    ui_ok "Ayudante del AUR encontrado: $AUR_HELPER"
-  elif ask_yes_no "¿Instalar el ayudante del AUR 'paru'?" y \
-    "No se encontró ningún ayudante del AUR (paru/yay)." \
-    "Algunos paquetes (matugen, mpvpaper, awww...) pueden estar solo en el AUR." \
-    "Si dices que no, esos paquetes se omiten y se listan al final."; then
-    OPT_PARU=true
-  fi
-  if ask_yes_no "¿Actualizar todo el sistema primero (sudo pacman -Syu)?" y \
-    "Recomendado: instalar paquetes no refresca la base de datos, así que un" \
-    "sistema viejo puede fallar por archivos que ya no existen. Omítelo solo si" \
-    "ya actualizaste hoy."; then
-    OPT_UPDATE=true
-  fi
-else
-  if command -v unzip >/dev/null 2>&1; then
-    ui_ok "unzip encontrado: nada que preguntar en esta sección."
-  elif ! command -v nix-shell >/dev/null 2>&1; then
-    ui_err "Falta 'unzip' y tampoco hay 'nix-shell'."
-    ui_more "Instala 'unzip' con tu gestor de paquetes y vuelve a ejecutar el instalador."
-    exit 1
-  elif ask_yes_no "¿Abrir un nix-shell temporal solo para conseguir unzip?" y \
-    "'unzip' no está instalado. El shell es temporal y no instala nada permanente." \
-    "Si dices que no, el instalador se detiene: descomprime OozeShell.zip a mano en $QS_DIR."; then
-    ui_ok "Se usará un nix-shell temporal para descomprimir los zips."
+  ui_wizard_section "Sistema"
+  if $IS_ARCH; then
+    for h in paru yay; do
+      if command -v "$h" >/dev/null 2>&1; then AUR_HELPER="$h"; break; fi
+    done
+    if [ -n "$AUR_HELPER" ]; then
+      ui_ok "Ayudante del AUR encontrado: $AUR_HELPER"
+    elif ask_yes_no "¿Instalar el ayudante 'paru'?" y \
+      "Algunos programas del escritorio (matugen, mpvpaper, awww...) solo están en el AUR," \
+      "el repositorio de la comunidad de Arch. 'paru' los descarga e instala." \
+      "Si dices que no, esos programas se omiten y se listan al final."; then
+      OPT_PARU=true
+    fi
+    if ask_yes_no "¿Actualizar el sistema antes de instalar?" y \
+      "Recomendado: evita errores por programas desactualizados (sudo pacman -Syu)." \
+      "Puede tardar varios minutos. Omítelo solo si ya actualizaste hoy."; then
+      OPT_UPDATE=true
+    fi
   else
-    ui_err "Sin unzip el instalador no puede continuar."
-    exit 1
-  fi
-fi
-
-ui_wizard_section "Escritorio"
-if $IS_ARCH; then
-  ask_choice TERM_CHOICE "¿Qué terminal instalo?" 1 \
-    "Los dotfiles traen configuración para cada una; puedes instalar más después." \
-    -- foot kitty alacritty wezterm ghostty "$TERM_SKIP"
-  if ask_yes_no "¿Activar NetworkManager, Bluetooth y power-profiles-daemon?" y \
-    "Los paneles de red, Bluetooth y energía de OozeShell dependen de estos servicios." \
-    "Di que no si usas iwd u otra pila de red."; then
-    OPT_SERVICES=true
-  fi
-  if ask_yes_no "¿Instalar Waybar?" n \
-    "Barra opcional que puedes elegir en OozeShell (Ajustes -> Barra)." \
-    "Omitirla no cambia nada: la barra propia de OozeShell sigue funcionando."; then
-    OPT_WAYBAR=true
-  fi
-  if ask_yes_no "¿Instalar y activar OozeLogin (pantalla de inicio de sesión)?" n \
-    "Greeter para greetd hecho con Quickshell; se descarga de $OOZELOGIN_REPO." \
-    "Reemplaza a tu gestor de sesión actual (SDDM, GDM...) en el próximo arranque." \
-    "Tu config de greetd se respalda y puedes probarlo antes con oozelogin-preview."; then
-    OPT_OOZELOGIN=true
-    OOZELOGIN_LAYOUTS="$(detect_layouts)"
-    ui_info "Teclado de la pantalla de inicio: $OOZELOGIN_LAYOUTS (cámbialo luego en /etc/oozelogin/oozelogin.conf)"
-  fi
-  LEGACY_TITLE="¿Instalar también swaync, swayosd y wlogout?"
-else
-  LEGACY_TITLE="¿Enlazar también las configuraciones de swaync y swayosd?"
-fi
-if ask_yes_no "$LEGACY_TITLE" n \
-  "OozeShell ya reemplaza las notificaciones, el OSD de volumen/brillo y la pantalla de cierre." \
-  "Di que sí solo si quieres usarlos por separado."; then
-  INSTALL_LEGACY=true
-fi
-
-if $IS_ARCH; then
-  ui_wizard_section "Extras y hardware"
-  if ask_yes_no "¿Instalar el paquete de extras?" n \
-    "Desarrollo (neovim, lazygit, vscodium...), juegos (lutris, wine, gamemode...)" \
-    "y utilidades (yazi, dolphin...). Es una descarga grande." \
-    "greetd y rtkit se instalan pero no se configuran."; then
-    OPT_EXTRAS=true
-  fi
-  if ask_yes_no "¿Instalar el servidor de manga Suwayomi?" n \
-    "Paquete del AUR, controlado desde OozeShell (Ajustes -> Servicios)." \
-    "Si dices que no, los pasos manuales se guardan en SuwayomiSetup.md."; then
-    OPT_SUWAYOMI=true
-    if ask_yes_no "¿Iniciar Tachidesk justo después de instalarlo?" n \
-      "Nunca se activa al arrancar; contrólalo desde OozeShell o con 'tachidesk start'."; then
-      OPT_SUWAYOMI_START=true
+    if command -v unzip >/dev/null 2>&1; then
+      ui_ok "unzip encontrado: nada que preguntar en esta sección."
+    elif ! command -v nix-shell >/dev/null 2>&1; then
+      ui_err "Falta 'unzip' y tampoco hay 'nix-shell'."
+      ui_more "Instala 'unzip' con tu gestor de paquetes y vuelve a ejecutar el instalador."
+      exit 1
+    elif ask_yes_no "¿Abrir un nix-shell temporal solo para conseguir unzip?" y \
+      "'unzip' no está instalado. El shell es temporal y no instala nada permanente." \
+      "Si dices que no, el instalador se detiene: descomprime OozeShell.zip a mano en $QS_DIR."; then
+      ui_ok "Se usará un nix-shell temporal para descomprimir los zips."
+    else
+      ui_err "Sin unzip el instalador no puede continuar."
+      exit 1
     fi
   fi
-  if grep -qs '0x10de' /sys/class/drm/card*/device/vendor 2>/dev/null; then
-    NV_DEFAULT="y"
-    NV_NOTE="Se detectó una GPU Nvidia."
+
+  ui_wizard_section "Escritorio"
+  if $IS_ARCH; then
+    ask_multi TERMS_SELECTED "¿Qué terminales quieres instalar?" \
+      "La terminal es la ventana donde se escriben comandos. Con una basta." \
+      "Marca varias si quieres probarlas, o ninguna si ya tienes la tuya." \
+      -- "${CATALOG_TERMS[@]}"
+    if ask_yes_no "¿Activar la red, el Bluetooth y los modos de energía?" y \
+      "Activa NetworkManager, Bluetooth y power-profiles-daemon." \
+      "Los paneles de red, Bluetooth y energía de OozeShell dependen de ellos." \
+      "Di que no solo si usas iwd u otra herramienta de red."; then
+      OPT_SERVICES=true
+    fi
+    if ask_yes_no "¿Instalar Waybar?" n \
+      "Barra opcional que puedes elegir en OozeShell (Ajustes -> Barra)." \
+      "Omitirla no cambia nada: la barra propia de OozeShell sigue funcionando."; then
+      OPT_WAYBAR=true
+    fi
+    if ask_yes_no "¿Cambiar la pantalla de inicio de sesión por OozeLogin?" n \
+      "Reemplaza a tu gestor de sesión actual (SDDM, GDM...) en el próximo arranque." \
+      "Se descarga de $OOZELOGIN_REPO; tu configuración de greetd se respalda" \
+      "y puedes probarlo antes con oozelogin-preview." \
+      "Si no estás seguro, di que no: puedes instalarlo más tarde."; then
+      OPT_OOZELOGIN=true
+      OOZELOGIN_LAYOUTS="$(detect_layouts)"
+      ui_info "Teclado de la pantalla de inicio: $OOZELOGIN_LAYOUTS (cámbialo luego en /etc/oozelogin/oozelogin.conf)"
+    fi
+    LEGACY_TITLE="¿Instalar también swaync, swayosd y wlogout?"
   else
-    NV_DEFAULT="n"
-    NV_NOTE="No se detectó ninguna GPU Nvidia."
+    LEGACY_TITLE="¿Enlazar también las configuraciones de swaync y swayosd?"
   fi
-  if ask_yes_no "¿Activar las variables de Nvidia en el env.lua de Hyprland?" "$NV_DEFAULT" \
-    "$NV_NOTE" \
-    "En portátiles con gráficos híbridos, di que sí solo si Nvidia dibuja tu escritorio."; then
-    HAS_NVIDIA=true
+  if ask_yes_no "$LEGACY_TITLE" n \
+    "OozeShell ya reemplaza las notificaciones, el OSD de volumen/brillo y la pantalla de cierre." \
+    "Di que sí solo si quieres usarlos por separado."; then
+    INSTALL_LEGACY=true
   fi
-  if [ -f "$DOTFILES/cachyos-eac.zsh" ] && [ -f "$DOTFILES/cachyeac.sh" ] && is_cachyos; then
-    if ask_yes_no "¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?" n \
-      "Detectado: CachyOS. Enlaza 'cachyeac' (guía los pasos de EAC y retoma tras cada reinicio)" \
-      "y el comando 'play-fortnite' de zsh, que reinicia a la entrada EAC y abre el launcher." \
-      "No toca tu arranque: eso lo haces tú después ejecutando 'cachyeac'."; then
-      OPT_CACHYEAC=true
+
+  if $IS_ARCH; then
+    ui_wizard_section "Programas extra"
+    ask_multi SEL_DEV "¿Qué herramientas de desarrollo quieres?" \
+      "Marca con Espacio las que quieras. Si no programas, pulsa Enter sin marcar nada." \
+      -- "${CATALOG_DEV[@]}"
+    ask_multi SEL_GAMING "¿Qué programas para juegos quieres?" \
+      "Es una descarga grande. Pulsa Enter sin marcar nada para omitirlo." \
+      -- "${CATALOG_GAMING[@]}"
+    ask_multi SEL_UTIL "¿Qué utilidades quieres?" \
+      "Archivos, imágenes y herramientas de uso diario. Enter sin marcar nada lo omite." \
+      -- "${CATALOG_UTIL[@]}"
+
+    ui_wizard_section "Hardware e integraciones"
+    if ask_yes_no "¿Instalar el servidor de manga Suwayomi?" n \
+      "Paquete del AUR, controlado desde OozeShell (Ajustes -> Servicios)." \
+      "Si dices que no, los pasos manuales se guardan en SuwayomiSetup.md."; then
+      OPT_SUWAYOMI=true
+      if ask_yes_no "¿Iniciar Tachidesk justo después de instalarlo?" n \
+        "Nunca se activa al arrancar; contrólalo desde OozeShell o con 'tachidesk start'."; then
+        OPT_SUWAYOMI_START=true
+      fi
+    fi
+    if grep -qs '0x10de' /sys/class/drm/card*/device/vendor 2>/dev/null; then
+      NV_DEFAULT="y"
+      NV_NOTE="Se detectó una GPU Nvidia."
+    else
+      NV_DEFAULT="n"
+      NV_NOTE="No se detectó ninguna GPU Nvidia."
+    fi
+    if ask_yes_no "¿Activar las variables de Nvidia en el env.lua de Hyprland?" "$NV_DEFAULT" \
+      "$NV_NOTE" \
+      "En portátiles con gráficos híbridos, di que sí solo si Nvidia dibuja tu escritorio."; then
+      HAS_NVIDIA=true
+    fi
+    if [ -f "$DOTFILES/cachyos-eac.zsh" ] && [ -f "$DOTFILES/cachyeac.sh" ] && is_cachyos; then
+      if ask_yes_no "¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?" n \
+        "Detectado: CachyOS. Enlaza 'cachyeac' (guía los pasos de EAC y retoma tras cada reinicio)" \
+        "y el comando 'play-fortnite' de zsh, que reinicia a la entrada EAC y abre el launcher." \
+        "No toca tu arranque: eso lo haces tú después ejecutando 'cachyeac'."; then
+        OPT_CACHYEAC=true
+      fi
     fi
   fi
-fi
 
-ui_wizard_section "Compilaciones opcionales"
-if $IS_ARCH || command -v nix-shell >/dev/null 2>&1 || command -v cmake >/dev/null 2>&1; then
-  if ask_yes_no "¿Compilar el núcleo nativo de animaciones?" n \
-    "Un pequeño módulo en C++ (cerca de 1 minuto; en Arch también instala cmake)." \
-    "OozeShell funciona sin él en QML puro; con él, las animaciones se calculan de forma nativa."; then
-    OPT_NATIVE=true
+  ui_wizard_section "Compilaciones opcionales"
+  if $IS_ARCH || command -v nix-shell >/dev/null 2>&1 || command -v cmake >/dev/null 2>&1; then
+    if ask_yes_no "¿Compilar el núcleo nativo de animaciones?" n \
+      "Un pequeño módulo en C++ (cerca de 1 minuto; en Arch también instala cmake)." \
+      "OozeShell funciona sin él en QML puro; con él, las animaciones se calculan de forma nativa."; then
+      OPT_NATIVE=true
+    fi
+  else
+    ui_info "Núcleo nativo no disponible (no hay nix-shell ni cmake)."
   fi
-else
-  ui_info "Núcleo nativo no disponible (no hay nix-shell ni cmake)."
-fi
-if [ -f "$OOZEWALLS_ZIP" ]; then
-  if ask_yes_no "¿Compilar el motor de fondos OozeWalls?" n \
-    "Escrito en Rust; tarda unos minutos. Luego lo eliges en Ajustes -> Wallpapers." \
-    "En Arch se instalan Rust y las librerías necesarias (sin Nix)." \
-    "En NixOS se usa un nix-shell temporal."; then
-    OPT_OOZEWALLS=true
+  if [ -f "$OOZEWALLS_ZIP" ]; then
+    if ask_yes_no "¿Compilar el motor de fondos OozeWalls?" n \
+      "Escrito en Rust; tarda unos minutos. Luego lo eliges en Ajustes -> Wallpapers." \
+      "En Arch se instalan Rust y las librerías necesarias (sin Nix)." \
+      "En NixOS se usa un nix-shell temporal."; then
+      OPT_OOZEWALLS=true
+    fi
+  else
+    ui_info "No hay OozeWalls.zip en $DOTFILES: se omite esa pregunta."
   fi
-else
-  ui_info "No hay OozeWalls.zip en $DOTFILES: se omite esa pregunta."
-fi
 
-ui_wizard_section "Archivos existentes"
-ask_choice CONFLICT_CHOICE "¿Qué hago si ya existe una configuración en ~/.config?" 1 \
-  "Aplica a archivos o carpetas reales, no a enlaces simbólicos." \
-  "Los respaldos se guardan junto al original como nombre.bak-<fecha>." \
-  -- "Preguntarme cada vez" "Respaldar y reemplazar todo" "Conservar mis archivos y omitir esos enlaces"
-case "$CONFLICT_CHOICE" in
-  "Respaldar"*) CONFLICT_POLICY="backup" ;;
-  "Conservar"*) CONFLICT_POLICY="skip" ;;
-  *) CONFLICT_POLICY="ask" ;;
-esac
-QUICK=false
+  ui_wizard_section "Archivos existentes"
+  ask_choice CONFLICT_CHOICE "Si ya tienes configuraciones en ~/.config, ¿qué hago?" 2 \
+    "Tus archivos nunca se borran: lo reemplazado se guarda como nombre.bak-<fecha>." \
+    "Solo aplica a archivos o carpetas reales, no a enlaces simbólicos." \
+    -- "Preguntarme cada vez" "Respaldar y reemplazar todo (recomendado)" "Conservar mis archivos y omitir esos enlaces"
+  case "$CONFLICT_CHOICE" in
+    "Respaldar"*) CONFLICT_POLICY="backup" ;;
+    "Conservar"*) CONFLICT_POLICY="skip" ;;
+    *) CONFLICT_POLICY="ask" ;;
+  esac
+  QUICK=false
+}
 
 # ── Resumen ──
-ui_phase "Resumen" "RESUMEN"
-if $IS_ARCH; then
-  ui_row "Sistema" "Arch Linux"
-  if [ -z "$AUR_HELPER" ]; then ui_row "Instalar paru" "$(ui_yn "$OPT_PARU")"; fi
-  ui_row "Actualizar todo el sistema" "$(ui_yn "$OPT_UPDATE")"
-  ui_row "Terminal" "$TERM_CHOICE"
-  ui_row "Activar servicios del sistema" "$(ui_yn "$OPT_SERVICES")"
-  ui_row "Waybar" "$(ui_yn "$OPT_WAYBAR")"
-  ui_row "OozeLogin (pantalla de inicio)" "$(ui_yn "$OPT_OOZELOGIN")"
-  if is_cachyos; then ui_row "Easy Anti-Cheat (play-fortnite)" "$(ui_yn "$OPT_CACHYEAC")"; fi
-  ui_row "swaync, swayosd, wlogout" "$(ui_yn "$INSTALL_LEGACY")"
-  ui_row "Paquete de extras" "$(ui_yn "$OPT_EXTRAS")"
-  ui_row "Servidor Suwayomi" "$(ui_yn "$OPT_SUWAYOMI")"
-  ui_row "Variables de Nvidia" "$(ui_yn "$HAS_NVIDIA")"
-else
-  ui_row "Sistema" "NixOS / otra"
-  ui_row "Configs de swaync y swayosd" "$(ui_yn "$INSTALL_LEGACY")"
-fi
-ui_row "Núcleo nativo de animaciones" "$(ui_yn "$OPT_NATIVE")"
-ui_row "Motor de fondos OozeWalls" "$(ui_yn "$OPT_OOZEWALLS")"
-ui_row "Archivos existentes" "$CONFLICT_CHOICE"
+show_summary() {
+  ui_phase "Resumen" "RESUMEN"
+  ui_row "Sistema" "$SYSTEM_LABEL"
+  if $IS_ARCH; then
+    if [ -z "$AUR_HELPER" ]; then ui_row "Instalar paru" "$(ui_yn "$OPT_PARU")"; fi
+    ui_row "Actualizar todo el sistema" "$(ui_yn "$OPT_UPDATE")"
+    ui_row "Terminales" "$(ui_labels "${TERMS_SELECTED[@]}")"
+    ui_row "Activar servicios del sistema" "$(ui_yn "$OPT_SERVICES")"
+    ui_row "Waybar" "$(ui_yn "$OPT_WAYBAR")"
+    ui_row "OozeLogin (pantalla de inicio)" "$(ui_yn "$OPT_OOZELOGIN")"
+    if is_cachyos; then ui_row "Easy Anti-Cheat (play-fortnite)" "$(ui_yn "$OPT_CACHYEAC")"; fi
+    ui_row "swaync, swayosd, wlogout" "$(ui_yn "$INSTALL_LEGACY")"
+    ui_row "Desarrollo" "$(ui_labels "${SEL_DEV[@]}")"
+    ui_row "Juegos" "$(ui_labels "${SEL_GAMING[@]}")"
+    ui_row "Utilidades" "$(ui_labels "${SEL_UTIL[@]}")"
+    ui_row "Servidor Suwayomi" "$(ui_yn "$OPT_SUWAYOMI")"
+    ui_row "Variables de Nvidia" "$(ui_yn "$HAS_NVIDIA")"
+  else
+    ui_row "Configs de swaync y swayosd" "$(ui_yn "$INSTALL_LEGACY")"
+  fi
+  ui_row "Núcleo nativo de animaciones" "$(ui_yn "$OPT_NATIVE")"
+  ui_row "Motor de fondos OozeWalls" "$(ui_yn "$OPT_OOZEWALLS")"
+  ui_row "Archivos existentes" "$CONFLICT_CHOICE"
+  echo
+  show_conflicts
+}
 
-if $DRY_RUN; then
-  show_plan
-  exit 0
-fi
-
-if ! ask_yes_no "¿Empezar la instalación?" y "Hasta ahora no se ha cambiado nada."; then
-  ui_info "Cancelado. No se cambió nada."
-  exit 0
-fi
+while true; do
+  reset_choices
+  run_wizard
+  show_summary
+  if $DRY_RUN; then
+    show_plan
+    exit 0
+  fi
+  ask_choice CONFIRM_CHOICE "¿Todo listo?" 1 \
+    "Hasta ahora no se ha cambiado nada en tu equipo." \
+    -- "Sí, empezar la instalación" "Cambiar mis respuestas" "Cancelar sin instalar"
+  case "$CONFIRM_CHOICE" in
+    "Sí"*) break ;;
+    "Cambiar"*) continue ;;
+    *) ui_info "Cancelado. No se cambió nada."; exit 0 ;;
+  esac
+done
 
 if $IS_ARCH; then UI_TOTAL=7; else UI_TOTAL=4; fi
 if $OPT_OOZEWALLS; then UI_TOTAL=$((UI_TOTAL + 1)); fi
@@ -1530,6 +1490,10 @@ MDEOF
     matugen
     ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols-mono noto-fonts-emoji
     ttf-silkscreen ttf-dotgothic16 ttf-vt323
+    libsecret gnome-keyring fd aria2 starship iw
+    qt6-wayland polkit desktop-file-utils python-matplotlib
+    libcanberra sound-theme-freedesktop
+    papirus-icon-theme adwaita-icon-theme hicolor-icon-theme
   )
 
   ui_task "Instalando dependencias base"
@@ -1538,6 +1502,7 @@ MDEOF
     xdg-user-dirs-update >/dev/null 2>&1 || true
   fi
   fc-cache -f >/dev/null 2>&1 || true
+  setup_icon_theme
   ui_task "Instalando quickshell y awww (versión estable o -git, la que haya)"
   install_first quickshell quickshell-git
   install_first awww awww-git
@@ -1566,8 +1531,8 @@ MDEOF
 
   # ── Terminal y servicios ──
   ui_step "Terminal y servicios del sistema"
-  if [ "$TERM_CHOICE" != "$TERM_SKIP" ]; then
-    install_pkgs "$TERM_CHOICE"
+  if [ "${#TERMS_SELECTED[@]}" -gt 0 ]; then
+    install_pkgs "${TERMS_SELECTED[@]}"
   fi
   echo
 
@@ -1591,21 +1556,18 @@ MDEOF
   if $INSTALL_LEGACY; then
     install_pkgs swaync swayosd wlogout
   fi
-  if $OPT_EXTRAS; then
-    EXTRAS=(
-      greetd greetd-tuigreet udisks2 rtkit flatpak yazi neovim starship
-      fd ripgrep dolphin nomacs gamemode lutris mangohud wine
-      github-cli jdk21-openjdk lazygit python-pip tree
-      qt6-quick3d wget vim uv ruff
-      bibata-cursor-theme prismlauncher protonplus protontricks
-      goverlay vscodium-bin pw-viz
-    )
-    install_pkgs "${EXTRAS[@]}"
-    if $OPT_OOZELOGIN; then
-      ui_info "rtkit se instaló pero NO se configuró; greetd lo configura OozeLogin."
-    else
-      ui_info "greetd y rtkit se instalaron pero NO se configuraron ni activaron; hazlo a mano si los quieres."
-    fi
+  mapfile -t EXTRA_LIST < <(extra_packages)
+  if [ "${#EXTRA_LIST[@]}" -gt 0 ]; then
+    install_pkgs "${EXTRA_LIST[@]}"
+    case " ${EXTRA_LIST[*]} " in
+      *" greetd "*|*" rtkit "*)
+        if $OPT_OOZELOGIN; then
+          ui_info "rtkit se instaló pero NO se configuró; greetd lo configura OozeLogin."
+        else
+          ui_info "greetd y rtkit se instalaron pero NO se configuraron ni activaron; hazlo a mano si los quieres."
+        fi
+        ;;
+    esac
   fi
 
   echo
@@ -1636,7 +1598,7 @@ MDEOF
   if [ -f "$(oozeshell_tools)/build-native.sh" ]; then
     echo
     if $OPT_NATIVE; then
-      install_pkgs cmake pkgconf
+      install_pkgs base-devel cmake ninja pkgconf qt6-base qt6-declarative
       if command -v cmake >/dev/null 2>&1; then
         build_native
       else
@@ -1648,7 +1610,7 @@ MDEOF
 # ── Rama de NixOS y otras distros ──
 else
   ui_phase "Instalando" "INSTALANDO"
-  ui_info "Solo NixOS y Arch son totalmente compatibles. En otra distro, adapta la lista de $NIXOS_MD."
+  ui_info "En este sistema no se instalan paquetes: revisa la lista de dependencias en $NIXOS_MD."
 
   ui_step "Descomprimiendo OozeShell"
   extract_oozeshell "$ZIP_FILE" || exit 1
@@ -2051,22 +2013,41 @@ if $OPT_OOZELOGIN; then
 fi
 
 # ── Resultado ──
+write_report() {
+  REPORT_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/install-report-$STAMP.txt"
+  mkdir -p "$(dirname "$REPORT_FILE")"
+  {
+    printf 'Informe de instalación de OozeDots (%s)\n' "$STAMP"
+    printf 'Sistema: %s\n' "${SYSTEM_LABEL:-desconocido}"
+    printf 'Kernel: %s\n' "$(uname -r)"
+    printf 'Componentes que no se completaron:\n'
+    printf ' - %s\n' "${FAILED[@]}"
+  } > "$REPORT_FILE"
+}
+
 if [ "${#FAILED[@]}" -gt 0 ]; then
   ui_rule
   ui_big "CASI LISTO" 2 yellow
   ui_center "La instalación terminó, pero faltó algo" "$C_BOLD"
   echo
-  ui_warn "Estos componentes NO se completaron:"
-  for f in "${FAILED[@]}"; do ui_more "- $f"; done
+  FAILED_LINES=()
+  for f in "${FAILED[@]}"; do FAILED_LINES+=("- $f"); done
+  ui_box "$C_YELLOW" "Estos componentes NO se completaron" "${FAILED_LINES[@]}"
   ui_more "Revisa los nombres con: pacman -Ss <nombre>  /  ${AUR_HELPER:-paru} -Ss <nombre>"
+  write_report
+  ui_more "Informe guardado en: $REPORT_FILE"
+  ui_more "Puedes volver a ejecutar el instalador: omite lo que ya está instalado."
 else
   ui_rule
   ui_big "LISTO" 2 green
   ui_center "OozeDots se instaló correctamente" "$C_BOLD"
 fi
 echo
-ui_row "Siguiente paso" "Cierra sesión y elige Hyprland"
-ui_more "Reiniciar la sesión (o el equipo) aplica el entorno y el inicio automático sin problemas."
+ui_box "$C_CYAN" "Qué hacer ahora" \
+  "1. Guarda lo que tengas abierto." \
+  "2. Cierra sesión o reinicia el equipo." \
+  "3. En la pantalla de inicio, elige «Hyprland» y entra con tu contraseña." \
+  "4. Pulsa SUPER (la tecla con el logo de Windows) + I para ver los atajos."
 echo
 printf '  %sInicio manual:%s  bash %s/ooze-launch.sh\n' "$C_BOLD" "$C_RESET" "$(oozeshell_tools)"
 printf '  %sIPC:%s            oozeshell list  ·  oozeshell apps open browser\n' "$C_BOLD" "$C_RESET"
@@ -2099,3 +2080,9 @@ if ! $IS_ARCH; then
   printf '  %sDependencias:%s   mira %s\n' "$C_BOLD" "$C_RESET" "$NIXOS_MD"
 fi
 echo
+if $UI_TTY && ! ui_auto; then
+  if ask_yes_no "¿Reiniciar el equipo ahora?" n \
+    "Es la forma más simple de aplicar todo. Guarda antes lo que tengas abierto."; then
+    systemctl reboot || ui_warn "No se pudo reiniciar; hazlo desde el menú de apagado."
+  fi
+fi

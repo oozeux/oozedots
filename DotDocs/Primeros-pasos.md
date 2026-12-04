@@ -24,7 +24,7 @@ Guía para quien llega nuevo a Linux o a este repositorio.
 | --- | --- |
 | **NixOS** | Objetivo principal. Búsqueda de paquetes con `nix-search`. |
 | **Arch Linux** | Compatible. El instalador instala las dependencias; búsqueda con pacman + AUR. No se instala nada de Nix. |
-| **Otras distros** | No compatibles. Se genera `NixOSInstallation.md` con la lista de dependencias para adaptarla a mano. |
+| **Otras distros** | No compatibles. El instalador lo detecta y, si lo confirmas, solo enlaza las configuraciones y deja `NixOSInstallation.md` con la lista de dependencias para adaptarla a mano. |
 
 Para saber qué sistema usas: `cat /etc/os-release` y mira la línea `NAME=`.
 

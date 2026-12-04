@@ -12,16 +12,18 @@ En Arch las instala el instalador. En NixOS usa [nix-home](https://github.com/sh
 | Medios | `playerctl`, `mpv`, `mpvpaper`, `ffmpeg`, `cava` |
 | Capturas y grabación | `grim`, `slurp`, `wf-recorder` |
 | Fondos y temas | `awww`, `imagemagick`, `matugen` |
-| Utilidades | `socat`, `jq`, `wl-clipboard`, `cliphist`, `xdg-utils`, `xdg-user-dirs`, `libnotify`, `wtype`, `wev`, `fastfetch`, `tmux`, `curl`, `python` (≥ 3.11), `zsh`, `rofi` |
+| Utilidades | `libsecret`, `gnome-keyring`, `fd`, `aria2`, `starship`, `iw`, `python-matplotlib`, `libcanberra`, `sound-theme-freedesktop`, `socat`, `jq`, `wl-clipboard`, `cliphist`, `xdg-utils`, `xdg-user-dirs`, `libnotify`, `wtype`, `wev`, `fastfetch`, `tmux`, `curl`, `python` (≥ 3.11), `zsh`, `rofi` |
 | Fuentes | JetBrainsMono Nerd Font, Symbols Nerd Font Mono, Noto Color Emoji |
+| Iconos | `papirus-icon-theme`, `adwaita-icon-theme`, `hicolor-icon-theme` |
+| OozeLogin (opcional) | `greetd`, `greetd-tuigreet`, `polkit`, `qt6-wayland`, `make` |
 | Terminal | foot, kitty, alacritty, wezterm o ghostty |
 
 ## Para compilar partes opcionales (Arch)
 
 | Parte | Paquetes |
 | --- | --- |
-| Núcleo nativo (C++) | `cmake`, `pkgconf` |
-| OozeWalls (Rust) | `rust`, `pkgconf`, `mpv`, `wayland`, `libxkbcommon`, `mesa`, `libglvnd`, `fontconfig`, `freetype2`, `libx11`, `libxcursor`, `libxrandr`, `libxi`, `xdg-desktop-portal`, `xdg-desktop-portal-gtk` |
+| Núcleo nativo (C++) | `base-devel` (gcc, make), `cmake` (≥ 3.21), `ninja`, `pkgconf`, `qt6-base`, `qt6-declarative` |
+| OozeWalls (Rust) | `rust`, `pkgconf`, `mpv`, `wayland`, `libxkbcommon`, `libxkbcommon-x11`, `libxcb`, `desktop-file-utils`, `mesa`, `libglvnd`, `fontconfig`, `freetype2`, `libx11`, `libxcursor`, `libxrandr`, `libxi`, `xdg-desktop-portal`, `xdg-desktop-portal-gtk` |
 
 ## Opcionales
 
