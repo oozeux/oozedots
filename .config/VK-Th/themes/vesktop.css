@@ -26,20 +26,20 @@
     --button-radius: 12px;
     
     /* Colores directos mapeados desde Matugen */
-    --accent-hue: 265;
+    --accent-hue: 208;
     --accent-saturation: 100%;
-    --accent-lightness: 86%;
+    --accent-lightness: 78%;
     
     /* Mapeo de superficies para replicar los contenedores del widget */
-    --bg-base: #16121b;                      /* Fondo general más oscuro */
-    --bg-surface: #1e1a24;      /* Fondo de paneles laterales */
-    --bg-card: #221e28;             /* Tarjetas/Contenedores (ej. tarjetas CPU) */
-    --bg-card-hover: #2d2833;    /* Estado hover de tarjetas */
-    --accent-color: #6100be;        /* Azul pastel del botón activo (ej. Balanced) */
-    --accent-text: #eddcff;      /* Texto sobre el botón activo */
+    --bg-base: #0c141b;                      /* Fondo general más oscuro */
+    --bg-surface: #151c24;      /* Fondo de paneles laterales */
+    --bg-card: #192028;             /* Tarjetas/Contenedores (ej. tarjetas CPU) */
+    --bg-card-hover: #232b32;    /* Estado hover de tarjetas */
+    --accent-color: #004b73;        /* Azul pastel del botón activo (ej. Balanced) */
+    --accent-text: #cce5ff;      /* Texto sobre el botón activo */
     
-    --text-normal: #e9dfee;                /* Texto principal */
-    --text-muted: #ccc3d2;         /* Texto secundario/etiquetas */
+    --text-normal: #dbe3ed;                /* Texto principal */
+    --text-muted: #bfc7d1;         /* Texto secundario/etiquetas */
 }
 
 /* ============================================================
@@ -59,8 +59,8 @@
     --channeltextarea-background: var(--bg-card) !important;
     
     /* Colores de texto */
-    --text-normal: #e9dfee !important;
-    --text-muted: #ccc3d2 !important;
+    --text-normal: #dbe3ed !important;
+    --text-muted: #bfc7d1 !important;
 }
 
 /* Contenedores redondos e independientes estilo Widget */
@@ -75,14 +75,14 @@
 .option-1234, 
 .selected__0b431,
 .categoryItemDefaultCategorySelected__75837 {
-    background-color: #6100be !important;
-    color: #eddcff !important;
+    background-color: #004b73 !important;
+    color: #cce5ff !important;
     border-radius: 12px !important;
 }
 
 /* Barras de desplazamiento estilizadas y delgadas */
 ::-webkit-scrollbar-thumb {
-    background-color: #4a4450 !important;
+    background-color: #404850 !important;
     border-radius: 8px !important;
 }
 
@@ -107,6 +107,6 @@
 .modeUnread_c91f08 .name__2ea32,
 .modeUnread_c91f08 .icon__2ea32 {
     opacity: 1 !important;
-    color: #d7baff !important;
+    color: #92ccff !important;
     font-weight: 600 !important;
 }

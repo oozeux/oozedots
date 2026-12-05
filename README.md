@@ -26,9 +26,9 @@ Funciona en **NixOS** (objetivo principal) y **Arch Linux**.
 | --- | --- |
 | ![Barra](screenshots/Bar.png) | ![Selector de fondos](screenshots/WallpaperChanger.png) |
 
-| Waybar | wlogout |
+| Widgets | wlogout |
 | --- | --- |
-| ![Waybar](screenshots/waybar.png) | ![wlogout](screenshots/wlogout.png) |
+| ![Widgets](screenshots/Widgets.png) | ![wlogout](screenshots/wlogout.png) |
 
 ---
 

@@ -322,13 +322,21 @@ ui_bar() {
 }
 
 ui_phase() {
-  local big="${2:-$1}"
-  ui_rule
-  if $UI_COMPACT; then ui_title "$big"; else ui_big "$big" 1 cyan; fi
+  local title="$1" big="${2:-$1}" pct=0
+  ui_measure
+  printf '\n'
+  printf '  %s%s%s\n' "$C_CYAN" "$(ui_repeat "$G_H" $((UI_WIDTH - 2)))" "$C_RESET"
+  if $UI_COMPACT; then
+    ui_title "$big"
+  else
+    ui_big "$big" 1 cyan
+  fi
+  printf '  %s%s%s\n' "$C_DIM" "$(ui_repeat "$G_H" $((UI_WIDTH - 2)))" "$C_RESET"
   if [ "$UI_PHASE_TOTAL" -gt 0 ]; then
     UI_PHASE=$((UI_PHASE + 1))
-    printf '\n  %sFase %s de %s%s   %s\n' "$C_BOLD" "$UI_PHASE" "$UI_PHASE_TOTAL" "$C_RESET" \
-      "$(ui_bar "$UI_PHASE" "$UI_PHASE_TOTAL")"
+    pct=$((UI_PHASE * 100 / UI_PHASE_TOTAL))
+    printf '\n  %sFASE %s/%s%s  %s%s%s\n' "$C_BOLD" "$UI_PHASE" "$UI_PHASE_TOTAL" "$C_RESET" \
+      "$C_CYAN" "$(ui_bar "$UI_PHASE" "$UI_PHASE_TOTAL")" "$C_RESET"
   fi
   printf '\n'
 }
@@ -341,11 +349,12 @@ ui_step() {
 
 ui_wizard_section() {
   WIZ_INDEX=$((WIZ_INDEX + 1))
-  printf '\n%s%s%s SECCIÓN %s de %s %s %s%s\n' "$C_BOLD" "$C_CYAN" "$G_SEC" "$WIZ_INDEX" "$WIZ_TOTAL" "$G_SEP" "$1" "$C_RESET"
-  printf '  %s\n' "$(ui_bar "$WIZ_INDEX" "$WIZ_TOTAL")"
+  local title="$1" count="$WIZ_INDEX/$WIZ_TOTAL"
+  printf '\n  %s%s %s%s%s\n' "$C_CYAN" "$G_SEC" "$C_BOLD" "${title^^}" "$C_RESET"
+  printf '  %s%s%s  %s%s%s\n' "$C_DIM" "$(ui_bar "$WIZ_INDEX" "$WIZ_TOTAL")" "$C_RESET" \
+    "$C_DIM" "$count" "$C_RESET"
 }
 
-# ── Mensajes ──
 ui_intro() {
   local line l first limit=$((UI_COLS - 4))
   for line in "$@"; do
@@ -411,14 +420,14 @@ ui_row() {
   local label="$1" value="$2" dots style room max
   max=$((UI_WIDTH - 6 - ${#label}))
   room=$((max - 3))
-  if [ "$room" -lt 4 ]; then room=4; fi
+  [ "$room" -lt 4 ] && room=4
   value="$(ui_clip "$value" "$room")"
   dots=$((34 - ${#label}))
-  if [ "$dots" -gt $((max - ${#value} - 1)) ]; then dots=$((max - ${#value} - 1)); fi
-  if [ "$dots" -lt 3 ]; then dots=3; fi
+  [ "$dots" -gt $((max - ${#value} - 1)) ] && dots=$((max - ${#value} - 1))
+  [ "$dots" -lt 3 ] && dots=3
   case "$value" in
-    "Sí") style="$C_GREEN$C_BOLD" ;;
-    "No") style="$C_DIM" ;;
+    "Sí"|"Si") style="$C_GREEN$C_BOLD" ;;
+    "No"|"Ninguno") style="$C_DIM" ;;
     *) style="$C_CYAN$C_BOLD" ;;
   esac
   printf '    %s%s%s %s%s%s %s%s%s\n' "$C_BOLD" "$label" "$C_RESET" "$C_DIM" \
@@ -506,19 +515,18 @@ ui_auto() {
 ui_question() {
   local title="$1" line l
   shift
-  printf '\n  %s?%s %s%s%s\n' "$C_CYAN" "$C_RESET" "$C_BOLD" "$title" "$C_RESET"
+  printf '\n  %s%s %s%s%s\n' "$C_CYAN" "$G_PTR" "$C_BOLD" "$title" "$C_RESET"
   for line in "$@"; do
-    if [ "${#line}" -le $((UI_COLS - 6)) ]; then
+    if [ "${#line}" -le $((UI_WIDTH - 6)) ]; then
       printf '    %s%s%s\n' "$C_DIM" "$line" "$C_RESET"
       continue
     fi
     while IFS= read -r l; do
       printf '    %s%s%s\n' "$C_DIM" "$l" "$C_RESET"
-    done < <(ui_wrapped "$line" $((UI_COLS - 6)))
+    done < <(ui_wrapped "$line" $((UI_WIDTH - 6)))
   done
 }
 
-# ── Botones Sí/No ──
 ui_button_line() {
   local row="$1" active="$2" label="$3" bg="$4" text bar
   bar="$(ui_repeat "$G_H" 14)"
@@ -602,25 +610,28 @@ ask_yes_no() {
 
 # ── Menú de opciones ──
 ui_menu_draw() {
-  local sel="$1" redraw="$2" final="$3" count="$4" i label inner pad
+  local sel="$1" redraw="$2" final="$3" count="$4" i label inner pad marker
   shift 4
   local options=("$@")
   inner=$((UI_WIDTH - 12))
   if [ "$redraw" = true ]; then printf '\033[%dA' $((count + 1)); fi
   for ((i = 0; i < count; i++)); do
-    label="$(ui_clip "${options[$i]}" "$inner")"
-    pad=$((inner - ${#label}))
-    if [ "$pad" -lt 0 ]; then pad=0; fi
+    label="$(ui_clip "${options[$i]}" "$((inner - 5))")"
+    pad=$((inner - ${#label} - 5))
+    [ "$pad" -lt 0 ] && pad=0
     if [ "$i" -eq "$sel" ]; then
-      printf '\r\033[2K    %s%s %s %d  %s%*s%s\n' "$C_BG_CYAN" "$C_BOLD" "$G_PTR" $((i + 1)) "$label" "$pad" "" "$C_RESET"
+      printf '\r\033[2K    %s%s %s %02d  %s%*s%s\n' \
+        "$C_CYAN" "$G_SEC" "$G_PTR" $((i + 1)) "$C_BOLD$label" "$pad" "" "$C_RESET"
     else
-      printf '\r\033[2K      %s%d%s  %s\n' "$C_DIM" $((i + 1)) "$C_RESET" "$label"
+      printf '\r\033[2K      %s%02d%s  %s\n' "$C_DIM" $((i + 1)) "$C_RESET" "$label"
     fi
   done
   if [ "$final" = true ]; then
-    printf '\r\033[2K    %s%s Elegiste: %s%s\n' "$C_GREEN" "$G_OK" "$(ui_clip "${options[$sel]}" $((UI_WIDTH - 16)))" "$C_RESET"
+    printf '\r\033[2K    %s%s Selección: %s%s\n' "$C_GREEN" "$G_OK" \
+      "$(ui_clip "${options[$sel]}" $((UI_WIDTH - 18)))" "$C_RESET"
   else
-    printf '\r\033[2K    %s%s moverte %s Enter elegir %s 1-%d atajo%s\n' "$C_DIM" "$G_UD" "$G_SEP" "$G_SEP" "$count" "$C_RESET"
+    printf '\r\033[2K    %s%s mover %s Enter elegir %s 1-%d atajo%s\n' \
+      "$C_DIM" "$G_UD" "$G_SEP" "$G_SEP" "$count" "$C_RESET"
   fi
 }
 
@@ -689,7 +700,7 @@ MS_INST=()
 
 ui_multi_draw() {
   local cur="$1" redraw="$2" final="$3" count="${#MS_IDS[@]}"
-  local i mark line inst pad inner picked=0 names="" text label
+  local i mark inst pad inner picked=0 names="" text label line
   inner=$((UI_WIDTH - 10))
   if [ "$redraw" = true ]; then printf '\033[%dA' $((count + 2)); fi
   for ((i = 0; i < count; i++)); do
@@ -700,30 +711,34 @@ ui_multi_draw() {
   done
   for ((i = 0; i < count; i++)); do
     inst=""
-    if [ "${MS_INST[$i]}" = true ]; then inst=" (ya instalado)"; fi
-    if [ "${MS_SEL[$i]}" -eq 1 ]; then mark="[x]"; else mark="[ ]"; fi
-    label="$(ui_clip "${MS_LABELS[$i]}" $((inner - 4 - ${#inst})))"
+    if [ "${MS_INST[$i]}" = true ]; then inst=" · instalado"; fi
+    if [ "${MS_SEL[$i]}" -eq 1 ]; then mark="[✓]"; else mark="[ ]"; fi
+    label="$(ui_clip "${MS_LABELS[$i]}" $((inner - 7 - ${#inst})))"
     line="$mark $label$inst"
     if [ "$final" != true ] && [ "$i" -eq "$cur" ]; then
-      pad=$((inner - ${#line}))
-      if [ "$pad" -lt 0 ]; then pad=0; fi
-      printf '\r\033[2K    %s%s %s %s%*s%s\n' "$C_BG_CYAN" "$C_BOLD" "$G_PTR" "$line" "$pad" "" "$C_RESET"
+      pad=$((inner - ${#line} - 2))
+      [ "$pad" -lt 0 ] && pad=0
+      printf '\r\033[2K    %s%s %s %s%*s%s\n' \
+        "$C_CYAN" "$G_SEC" "$G_PTR" "$C_BOLD$line" "$pad" "" "$C_RESET"
     elif [ "${MS_SEL[$i]}" -eq 1 ]; then
-      printf '\r\033[2K      %s%s%s %s%s%s%s\n' "$C_GREEN" "$mark" "$C_RESET" "$label" "$C_DIM" "$inst" "$C_RESET"
+      printf '\r\033[2K      %s%s%s %s%s%s%s\n' \
+        "$C_GREEN" "$mark" "$C_RESET" "$C_BOLD$label" "$C_DIM" "$inst" "$C_RESET"
     else
-      printf '\r\033[2K      %s%s%s %s%s%s\n' "$C_DIM" "$mark" "$C_RESET" "$label" "$C_DIM$inst" "$C_RESET"
+      printf '\r\033[2K      %s%s%s %s%s%s\n' \
+        "$C_DIM" "$mark" "$C_RESET" "$label" "$C_DIM$inst" "$C_RESET"
     fi
   done
   if [ "$final" = true ]; then
-    printf '\r\033[2K    %s%s Elegidos: %d de %d%s\n' "$C_GREEN" "$G_OK" "$picked" "$count" "$C_RESET"
-    text="${names:-ninguno}"
+    printf '\r\033[2K    %s%s %d de %d seleccionados%s\n' \
+      "$C_GREEN" "$G_OK" "$picked" "$count" "$C_RESET"
+    text="${names:-Ninguno}"
     printf '\r\033[2K    %s%s%s\n' "$C_DIM" "$(ui_clip "$text" $((UI_WIDTH - 4)))" "$C_RESET"
   else
     printf '\r\033[2K    %s%s%s\n' "$C_DIM" "$(ui_clip "${MS_DESCS[$cur]}" $((UI_WIDTH - 4)))" "$C_RESET"
     if [ "$UI_WIDTH" -lt 64 ]; then
-      text="$picked/$count $G_SEP Espacio marca $G_SEP A todo $G_SEP N nada"
+      text="$picked/$count · Espacio marcar · A todo · N nada"
     else
-      text="$picked de $count $G_SEP $G_UD mover $G_SEP Espacio marcar $G_SEP A todo $G_SEP N nada $G_SEP Enter listo"
+      text="$picked de $count  ·  $G_UD mover  ·  Espacio marcar  ·  A todo  ·  N nada  ·  Enter listo"
     fi
     printf '\r\033[2K    %s%s%s\n' "$C_BOLD" "$(ui_clip "$text" $((UI_WIDTH - 4)))" "$C_RESET"
   fi
