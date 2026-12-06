@@ -1,1 +1,9 @@
 # Auto-generado por OozeShell (HIDE). No editar a mano.
+
+[[window_rule]]
+match.app_id = "^discord$"
+block_capture = true
+
+[[window_rule]]
+match.app_id = "^com\\.rtosta\\.zapzap$"
+block_capture = true

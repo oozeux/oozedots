@@ -46,7 +46,7 @@ binds {
 
     // OozeLogin Settings
         Mod+O {
-        spawn-sh "oozelogin-settings";
+        spawn-sh "oozelogin-settings-toggle";
     }
     // Coding workspace toggle from Hyprland:
     // Niri has no per-workspace "remove gaps + remove border" toggle matching

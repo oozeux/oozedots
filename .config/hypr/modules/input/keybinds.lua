@@ -41,7 +41,7 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(programs.browser))
 
 -- Oozelogin-settings
 hl.bind(mainMod .. " + O", hl.dsp.exec_cmd(
-  "oozelogin-settings"
+  "oozelogin-settings-toggle"
 ))
 -------------------------------------------------------------------------------
 -- WINDOW MANAGEMENT

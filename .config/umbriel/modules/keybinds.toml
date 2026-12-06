@@ -7,7 +7,7 @@
 "Mod+E" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps open files", repeat = false }
 "Mod+B" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- apps open browser", repeat = false }
 "Mod+R" = { action = "spawn quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- launcher toggle", repeat = false }
-"Mod+O" = { action = "spawn oozelogin-settings", repeat = false }
+"Mod+O" = { action = "spawn oozelogin-settings-toggle", repeat = false }
 "Mod+Alt+D" = { action = "spawn rofi -show drun", repeat = false }
 
 # SESSION
