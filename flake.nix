@@ -45,6 +45,7 @@
               qtbase
               qtdeclarative
             ];
+            postPatch = "rm -rf build";
             dontWrapQtApps = true;
             cmakeFlags = [ "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON" ];
             installPhase = ''
@@ -133,9 +134,11 @@
                 defaults=$out/share/oozeshell-defaults
                 mkdir -p $out/share/oozeshell $out/bin $defaults/home $defaults/bin
                 cp -r . $out/share/oozeshell/
+                rm -rf $out/share/oozeshell/native/AnimationController/build
                 cp -r ${./.config} $defaults/config
                 chmod -R u+w $defaults
                 rm -rf $defaults/config/quickshell
+                ln -sfn ../matugen/generated/foot-colors.ini $defaults/config/foot/foot-colors.ini
                 cp ${./.zshrc} $defaults/home/.zshrc
                 cp ${./random-fastfetch} $defaults/bin/random-fastfetch
                 cp ${./nix-rofi} $defaults/bin/nix-rofi
