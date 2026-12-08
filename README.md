@@ -11,6 +11,7 @@ Funciona en **NixOS** (objetivo principal) y **Arch Linux**.
 > * Requiere **Hyprland 0.55 o superior** (`hyprland.lua`).
 > * En NixOS lo más fácil es combinarlo con [nix-home](https://github.com/shizukutakahashi55-del/nix-home).
 > * Instalar reemplaza tu configuración actual por enlaces a este repositorio. Se pregunta antes y se guarda respaldo, pero conviene probarlo en una instalación nueva o en otro usuario.
+> * Si usas NixOS recomiendo instalar OozeWalls con los Flakes y no con el instalador. Info: [OozeWalls](https://github.com/oozeux/oozewalls)
 
 ¿Nuevo en Linux? Mira [Primeros pasos](DotDocs/Primeros-pasos.md).
 

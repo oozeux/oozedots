@@ -9,26 +9,26 @@
  * ============================================================ */
 
 /* Fondos dinámicos */
-@define-color base         #0c141b;
-@define-color mantle       #070f16;
-@define-color surface      #151c24;
-@define-color surface_alt  #192028;
+@define-color base         #1e100e;
+@define-color mantle       #180b09;
+@define-color surface      #271816;
+@define-color surface_alt  #2b1c1a;
 
 /* Texto */
-@define-color text         #dbe3ed;
-@define-color subtext      #bfc7d1;
+@define-color text         #f9dcd9;
+@define-color subtext      #dbc0be;
 
 /* Acento principal */
-@define-color primary      #92ccff;
-@define-color p_container  #004b73;
-@define-color on_primary   #003351;
-@define-color on_p_cont    #cce5ff;
+@define-color primary      #ffb3ad;
+@define-color p_container  #930010;
+@define-color on_primary   #680008;
+@define-color on_p_cont    #ffdad6;
 
 /* Estados */
 @define-color error        #ffb4ab;
 
 /* Bordes */
-@define-color outline      #404850;
+@define-color outline      #554240;
 
 
 /* ============================================================

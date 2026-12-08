@@ -2,13 +2,13 @@
 # Starship + Matugen
 
 format = """
-[](fg:#92ccff)\
+[](fg:#ffb3ad)\
 $username\
-[](bg:#b7c7ea fg:#92ccff)\
+[](bg:#f5b9a1 fg:#ffb3ad)\
 $hostname\
-[](bg:#bec3fa fg:#b7c7ea)\
+[](bg:#fbb983 fg:#f5b9a1)\
 $directory\
-[](fg:#bec3fa)\
+[](fg:#fbb983)\
 $git_branch\
 $git_status\
 $cmd_duration\
@@ -26,7 +26,7 @@ add_newline = true
 [username]
 show_always = true
 
-style_user = "bg:#92ccff fg:#003351 bold"
+style_user = "bg:#ffb3ad fg:#680008 bold"
 style_root = "bg:#ffb4ab fg:#690005 bold"
 
 format = "[✦ $user]($style)"
@@ -39,7 +39,7 @@ format = "[✦ $user]($style)"
 [hostname]
 ssh_only = false
 
-style = "bg:#b7c7ea fg:#20304c bold"
+style = "bg:#f5b9a1 fg:#4b2716 bold"
 
 format = "[@$hostname]($style)"
 
@@ -49,7 +49,7 @@ format = "[@$hostname]($style)"
 # ─────────────────────────────────────────────
 
 [directory]
-style = "bg:#bec3fa fg:#272c5a bold"
+style = "bg:#fbb983 fg:#4d2600 bold"
 
 format = "[ ◈ $path ]($style)"
 
@@ -73,9 +73,9 @@ truncation_symbol = "…/"
 [git_branch]
 symbol = "⎇ "
 
-style = "bg:#004b73 fg:#cce5ff bold"
+style = "bg:#930010 fg:#ffdad6 bold"
 
-format = "[](fg:#004b73)[ $symbol$branch ]($style)[](fg:#004b73)"
+format = "[](fg:#930010)[ $symbol$branch ]($style)[](fg:#930010)"
 
 
 # ─────────────────────────────────────────────
@@ -83,7 +83,7 @@ format = "[](fg:#004b73)[ $symbol$branch ]($style)[](fg:#004b73)"
 # ─────────────────────────────────────────────
 
 [git_status]
-style = "bold #92ccff"
+style = "bold #ffb3ad"
 
 format = "[( $all_status$ahead_behind)]($style)"
 
@@ -105,7 +105,7 @@ deleted = "− "
 [cmd_duration]
 min_time = 2_000
 
-style = "bold #bec3fa"
+style = "bold #fbb983"
 
 format = " ⏱ [$duration]($style)"
 disabled = false
@@ -118,7 +118,7 @@ disabled = false
 [time]
 disabled = false
 
-style = "bold #92ccff"
+style = "bold #ffb3ad"
 
 format = " ⯈ [$time]($style)"
 
@@ -130,5 +130,5 @@ time_format = "%I:%M %p"
 # ─────────────────────────────────────────────
 
 [character]
-success_symbol = "[╭─ ⮞](bold #92ccff) "
+success_symbol = "[╭─ ⮞](bold #ffb3ad) "
 error_symbol = "[╭─ ⮞](bold #ffb4ab) "

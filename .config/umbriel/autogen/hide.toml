@@ -1,6 +1,14 @@
 # Auto-generado por OozeShell (HIDE). No editar a mano.
 
 [[window_rule]]
+match.app_id = "^librewolf$"
+block_capture = true
+
+[[window_rule]]
+match.app_id = "^firefox$"
+block_capture = true
+
+[[window_rule]]
 match.app_id = "^discord$"
 block_capture = true
 

@@ -2,11 +2,11 @@
 gradient = 1
 gradient_count = 8
 
-gradient_color_1 = '#92ccff'
-gradient_color_2 = '#004b73'
-gradient_color_3 = '#b7c7ea'
-gradient_color_4 = '#374764'
-gradient_color_5 = '#bec3fa'
-gradient_color_6 = '#3d4372'
+gradient_color_1 = '#ffb3ad'
+gradient_color_2 = '#930010'
+gradient_color_3 = '#f5b9a1'
+gradient_color_4 = '#663c2a'
+gradient_color_5 = '#fbb983'
+gradient_color_6 = '#693c11'
 gradient_color_7 = '#ffb4ab'
 gradient_color_8 = '#93000a'

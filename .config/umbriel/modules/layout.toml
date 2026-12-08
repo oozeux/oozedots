@@ -40,6 +40,6 @@ empty_above = false
 
 # HOT CORNERS
 [hot_corners.top_left]
-enabled = true
+enabled = false
 delay_ms = 500
 action = "overview-open"
