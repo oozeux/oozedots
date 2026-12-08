@@ -46,6 +46,12 @@ default_floating = true
 border_width = 0
 default_floating_size_px = { width = 980, height = 800 }
 
+# Nix Home Installer - Tiled
+[[window_rule]]
+match.app_id = "^org[.]quickshell$"
+match.title = "^Nix Home · Instalador$"
+default_floating = false
+
 # PICTURE IN PICTURE
 [[window_rule]]
 match.title = "^(Picture-in-Picture|Picture in picture)$"

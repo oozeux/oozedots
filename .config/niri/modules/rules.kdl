@@ -81,6 +81,11 @@ window-rule {
     default-window-height { fixed 800; }
  }
 
+window-rule {
+    match app-id="^org.quickshell$" title="^Nix Home · Instalador$"
+    open-floating false
+}
+
 // OozeShell — blur
 layer-rule {
     match namespace="^oozeshell-widget$"
