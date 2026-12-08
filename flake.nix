@@ -226,6 +226,7 @@
             programs.zsh.enable = lib.mkDefault true;
 
             environment.sessionVariables.QML_IMPORT_PATH = [ "${cfg.package.native}/lib/qt-6/qml" ];
+            environment.sessionVariables.OOZE_PREFIX = "${cfg.package.native}/lib/qt-6/qml";
 
             fonts.packages = with pkgs; [
               nerd-fonts.jetbrains-mono
