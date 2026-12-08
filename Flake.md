@@ -70,6 +70,7 @@ Edita ahí: `~/.config` y `~/.local/bin` solo tienen enlaces a esta carpeta. Rec
 | `oozeshell-setup` | Copia lo que falte y crea los enlaces. Respalda lo que ya exista. |
 | `oozeshell-setup --replace` | Además reemplaza los enlaces de la instalación normal (`~/dotfiles`). |
 | `oozeshell-setup --update` | Respalda `~/OozeShell` completa y copia la versión nueva. |
+| `oozeshell-setup --update-config` | Respalda y renueva solo `config/`, `home/` y `bin/`; deja `shell/` como está. |
 | `oozeshell-start` | Arranca o reinicia el shell. |
 | `oozeshell launcher toggle` | Envía una orden IPC. |
 
@@ -83,7 +84,7 @@ sudo nixos-rebuild switch --flake .
 oozeshell-setup --update
 ```
 
-El último comando es opcional: trae la versión nueva a `~/OozeShell`. Tus cambios quedan en el respaldo para que los copies de vuelta.
+`nix flake update` solo ve lo que está en el commit publicado: sube `.config/` con `git add .config`, commit y push antes. El último comando es opcional: trae la versión nueva a `~/OozeShell`. Tus cambios quedan en el respaldo para que los copies de vuelta.
 
 ## Estructura de `flake.nix`
 

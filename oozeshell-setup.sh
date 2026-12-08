@@ -9,6 +9,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 START=false
 REPLACE=false
 UPDATE=false
+UPDATE_CONFIG=false
 
 # Opciones
 if [ "${1:-}" = --start ]; then
@@ -19,7 +20,8 @@ else
     case "$arg" in
       --replace) REPLACE=true ;;
       --update) UPDATE=true ;;
-      *) echo "uso: oozeshell-setup [--replace] [--update]"; exit 2 ;;
+      --update-config) UPDATE_CONFIG=true ;;
+      *) echo "uso: oozeshell-setup [--replace] [--update] [--update-config]"; exit 2 ;;
     esac
   done
 fi
@@ -36,6 +38,15 @@ copy_once() {
 if $UPDATE && [ -e "$HOME_DIR" ]; then
   mv "$HOME_DIR" "$HOME_DIR.bak-$STAMP"
   echo "respaldo: $HOME_DIR.bak-$STAMP"
+fi
+
+if $UPDATE_CONFIG; then
+  for part in config home bin; do
+    if [ -e "$HOME_DIR/$part" ]; then
+      mv "$HOME_DIR/$part" "$HOME_DIR/$part.bak-$STAMP"
+      echo "respaldo: $HOME_DIR/$part.bak-$STAMP"
+    fi
+  done
 fi
 
 copy_once "$OOZE_SRC_SHELL" "$HOME_DIR/shell"
