@@ -6,7 +6,7 @@ El `flake.nix` va en la raíz de los dotfiles, junto a `OozeShell.zip`. Construy
 
 ```bash
 cd ~/dotfiles
-git add flake.nix nix/oozeshell-setup.sh DotDocs/Flake.md
+git add flake.nix oozeshell-setup.sh Flake.md
 nix flake lock
 git add flake.lock
 nix build .#default
@@ -103,7 +103,7 @@ El último comando es opcional: trae la versión nueva a `~/OozeShell`. Tus camb
 * **TLP:** si lo usas, pon `services.power-profiles-daemon.enable = false;`.
 * **Actualizador del shell:** actualiza el repositorio, no el paquete del flake.
 
-## Estructura de `nix/oozeshell-setup.sh`
+## Estructura de `oozeshell-setup.sh`
 
 | Bloque | Qué hace |
 | --- | --- |

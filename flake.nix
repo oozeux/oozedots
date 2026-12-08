@@ -139,7 +139,7 @@
                 cp ${./.zshrc} $defaults/home/.zshrc
                 cp ${./random-fastfetch} $defaults/bin/random-fastfetch
                 cp ${./nix-rofi} $defaults/bin/nix-rofi
-                install -m755 ${./nix/oozeshell-setup.sh} $out/share/oozeshell-setup.sh
+                install -m755 ${./oozeshell-setup.sh} $out/share/oozeshell-setup.sh
                 find $out/share -type d -name __pycache__ -prune -exec rm -rf {} +
                 find $out/share -type f \( -name '*.sh' -o -name '*.py' -o -name oozeshell \) -exec chmod +x {} +
                 chmod +x $defaults/bin/*
