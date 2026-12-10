@@ -37,6 +37,7 @@ middle_click_closes = true
 [workspaces]
 back_and_forth = false
 empty_above = false
+cross_output_switch = "focus"
 
 # HOT CORNERS
 [hot_corners.top_left]

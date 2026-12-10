@@ -17,7 +17,7 @@ bash ~/.config/quickshell/OozeShell/Tools/build-native.sh
 
 ## OozeWalls (fondos en vivo, Rust)
 
-* Viaja como `OozeWalls.zip` en la raíz; se extrae en `~/.local/share/oozewalls/src`.
+* Se descarga de https://github.com/oozeux/oozewalls en `~/.local/share/oozewalls/src`.
 * Instala `oozewalls`, `oozewalls-gui` y `oozewalls-live` en `~/.local/bin`, más una entrada en el lanzador.
 * En Arch instala Rust y las librerías necesarias; el selector de carpetas requiere `xdg-desktop-portal` y un backend FileChooser.
 * NixOS: módulo de Home Manager (`hm-module.nix`, dentro del zip).

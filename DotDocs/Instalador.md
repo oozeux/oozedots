@@ -53,7 +53,7 @@ En las listas con casillas (terminales, desarrollo, juegos, utilidades) usa ↑/
 | `¿Activar las variables de Nvidia en el env.lua de Hyprland?` | Según GPU | Comprueba con `lspci \| grep -i nvidia`. |
 | `¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?` | No | Solo aparece en CachyOS. |
 | `¿Compilar el núcleo nativo de animaciones?` | Sí | Opcional, cerca de un minuto. |
-| `¿Compilar el motor de fondos OozeWalls?` | No | Solo aparece si existe `OozeWalls.zip`. |
+| `¿Compilar el motor de fondos OozeWalls?` | No | Se descarga de https://github.com/oozeux/oozewalls. |
 | `Si ya tienes configuraciones en ~/.config, ¿qué hago?` | «Respaldar y reemplazar todo» | Nada se borra: lo tuyo pasa a `.bak-<fecha>`. Otras: preguntarme cada vez o conservar los tuyos. |
 | `¿Reemplazarlo por la versión de los dotfiles?` | Sí | Tu archivo pasa a `.bak-<fecha>`. |
 | `¿Todo listo?` | «Sí, empezar la instalación» | Antes de esto no se ha cambiado nada. «Cambiar mis respuestas» repite el cuestionario. |

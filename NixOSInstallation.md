@@ -121,8 +121,8 @@ hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/share/oozeshell/qml")
 
 ### Motor OozeWalls
 
-OozeWalls viaja como `OozeWalls.zip` en la raíz de los dotfiles. El instalador lo
-extrae en `~/.local/share/oozewalls/src`, lo compila ahí y copia `oozewalls`,
+OozeWalls vive en https://github.com/oozeux/oozewalls. El instalador lo
+descarga en `~/.local/share/oozewalls/src`, lo compila ahí y copia `oozewalls`,
 `oozewalls-gui` y `oozewalls-live` a `~/.local/bin`.
 
 - Compilación: `cargo` + `rustc` + `gcc` + `pkg-config`

@@ -47,17 +47,17 @@ bash ~/dotfiles/update-oozedots.sh --check
    - Refresco del comando `tachidesk`, si lo tienes.
 4. **OozeShell.** Extrae `OozeShell.zip` si cambió y recompila el núcleo nativo si cambió OozeShell o Qt.
 5. **Enlaces y permisos.** Revisa los enlaces simbólicos (en CachyOS, también los de EAC si ya los habías aceptado), da permisos de ejecución, migra las llamadas IPC antiguas de tus atajos y actualiza el respaldo de fuentes (fontconfig).
-6. **Entorno.** Reaplica los cambios de `env.lua` y, si `OozeWalls.zip` cambió y ya tenías OozeWalls instalado, vuelve a extraerlo y compilarlo.
+6. **Entorno.** Reaplica los cambios de `env.lua` y, si el repositorio de OozeWalls tiene commits nuevos y ya lo tenías instalado, lo descarga y compila.
 7. **Resumen y reinicio.** Lista lo que no se completó y ofrece reiniciar OozeShell.
 
 ## Qué actualiza
 
-- El repositorio de los dotfiles, con tus configuraciones y los zips de OozeShell y OozeWalls.
+- El repositorio de los dotfiles, con tus configuraciones y el zip de OozeShell.
 - Los paquetes base que falten y, si lo eliges, todo el sistema (solo Arch).
 - El núcleo nativo de OozeShell, que se recompila cuando cambia OozeShell o Qt. La versión de Qt solo se compara en Arch; en NixOS, después de actualizar el sistema, recompílalo a mano (ver [Problemas frecuentes](#problemas-frecuentes)).
 - Los enlaces de configuración, los permisos de los scripts y fontconfig.
 - Los ajustes de entorno en `env.lua`.
-- OozeWalls: solo se recompila si `OozeWalls.zip` cambió y ya lo tenías instalado.
+- OozeWalls: solo se recompila si su repositorio cambió y ya lo tenías instalado.
 
 En Arch **no se instala nada de Nix**. Solo se añaden aplicaciones y lo necesario para compilar (por ejemplo `cmake`, `pkgconf` y `rust`).
 
@@ -67,7 +67,7 @@ En Arch **no se instala nada de Nix**. Solo se añaden aplicaciones y lo necesar
 |---|---|---|
 | OozeShell | `~/dotfiles/OozeShell.zip` | `~/dotfiles/.config/quickshell/OozeShell` |
 | Núcleo nativo | dentro de OozeShell | `~/.local/share/oozeshell/qml/OozeShell/Native` |
-| OozeWalls (código) | `~/dotfiles/OozeWalls.zip` | `~/.local/share/oozewalls/src` |
+| OozeWalls (código) | https://github.com/oozeux/oozewalls | `~/.local/share/oozewalls/src` |
 | OozeWalls (programas) | compilado desde ese código | `~/.local/bin` |
 | Estado del actualizador | huellas de los zips y versión de Qt | `~/.local/share/oozeshell/update-state` |
 
@@ -91,9 +91,9 @@ Los scripts se llamaban `install-oozenix.sh` y `update-oozenix.sh`; ahora son `i
 
 La primera actualización con el script viejo trae los nombres nuevos y, al terminar, puede avisar de que no encuentra `install-oozenix.sh` y saltarse la revisión de paquetes y enlaces. También puede decir que el actualizador cambió y pedirte ejecutarlo otra vez: hazlo con el nombre nuevo. Es inofensivo, esa actualización solo renombra archivos.
 
-## Si antes tenías OozeWalls como carpeta
+## Si antes tenías OozeWalls desde el zip
 
-Antes OozeWalls era una carpeta `~/dotfiles/OozeWalls`; ahora es `OozeWalls.zip`. En la primera actualización con el zip, el actualizador no sabe qué versión tenías, así que pregunta una vez si quieres recompilarlo. Responde que sí. Después ya compara las huellas del zip y solo pregunta cuando cambia.
+En la primera actualización el actualizador no sabe qué commit tienes, así que pregunta una vez si quieres recompilarlo. Responde que sí.
 
 Si la carpeta vieja `~/dotfiles/OozeWalls` quedó en tu disco después de actualizar, puedes borrarla: ya no se usa.
 
@@ -133,8 +133,8 @@ Comprueba que `cargo --version` funciona y reintenta con:
 bash ~/.local/share/oozewalls/src/install.sh
 ```
 
-**«No se encontró OozeWalls.zip»**
-Pon `OozeWalls.zip` en `~/dotfiles`. Mientras no esté, el motor instalado se deja como está.
+**«No se pudo consultar el repositorio de OozeWalls»**
+Revisa tu conexión. El motor instalado se deja como está.
 
 **No se actualizaron los paquetes del AUR**
 Con `-y`, los paquetes del AUR se omiten. Ejecuta tú mismo `paru -Sua --devel` o `yay -Sua --devel`.

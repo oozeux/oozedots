@@ -27,7 +27,7 @@ SYSTEM_KIND="other"
 SYSTEM_LABEL=""
 MIN_FREE_KB=6291456
 ZIP_FILE="$DOTFILES/OozeShell.zip"
-OOZEWALLS_ZIP="$DOTFILES/OozeWalls.zip"
+OOZEWALLS_REPO="https://github.com/oozeux/oozewalls"
 OOZEWALLS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls/src"
 STATE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/update-state"
 TERMS_SELECTED=()
@@ -329,10 +329,18 @@ oozewalls_root() {
   return 1
 }
 
-extract_oozewalls() {
+sync_oozewalls() {
+  local tmp
+  command -v git >/dev/null 2>&1 || return 1
+  tmp="$(mktemp -d)" || return 1
+  if ! GIT_TERMINAL_PROMPT=0 git clone --quiet --depth 1 "$OOZEWALLS_REPO" "$tmp/src"; then
+    rm -rf "$tmp"
+    return 1
+  fi
   mkdir -p "$OOZEWALLS_SRC"
   find "$OOZEWALLS_SRC" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
-  unzip_to "$OOZEWALLS_ZIP" "$OOZEWALLS_SRC" || return 1
+  cp -a "$tmp/src/." "$OOZEWALLS_SRC/"
+  rm -rf "$tmp"
   oozewalls_root >/dev/null
 }
 
@@ -473,14 +481,10 @@ install_oozewalls() {
   if ! $OPT_OOZEWALLS; then
     return 0
   fi
-  if [ ! -f "$OOZEWALLS_ZIP" ]; then
-    ui_info "No se encontró OozeWalls.zip en $DOTFILES; se omite."
-    return 0
-  fi
   ui_task "Compilando el motor OozeWalls"
 
   if $IS_ARCH; then
-    install_pkgs base-devel pkgconf mpv wayland libxkbcommon libxkbcommon-x11 libxcb mesa libglvnd \
+    install_pkgs git base-devel pkgconf mpv wayland libxkbcommon libxkbcommon-x11 libxcb mesa libglvnd \
       fontconfig freetype2 libx11 libxcursor libxrandr libxi desktop-file-utils \
       xdg-desktop-portal xdg-desktop-portal-gtk
     if ! ensure_rust; then
@@ -491,15 +495,15 @@ install_oozewalls() {
     fi
   fi
 
-  ui_task "Descomprimiendo OozeWalls.zip en $OOZEWALLS_SRC"
-  if ! extract_oozewalls; then
-    ui_warn "No se pudo descomprimir OozeWalls.zip (¿está instalado 'unzip'?)."
-    FAILED+=("oozewalls (descompresión)")
+  ui_task "Descargando OozeWalls desde $OOZEWALLS_REPO"
+  if ! sync_oozewalls; then
+    ui_warn "No se pudo descargar OozeWalls (¿hay conexión y está instalado 'git'?)."
+    FAILED+=("oozewalls (descarga)")
     return 0
   fi
   dir="$(oozewalls_root)"
   if [ ! -f "$dir/install.sh" ]; then
-    ui_warn "OozeWalls.zip no trae install.sh."
+    ui_warn "El repositorio de OozeWalls no trae install.sh."
     FAILED+=("oozewalls (sin install.sh)")
     return 0
   fi
@@ -515,7 +519,7 @@ install_oozewalls() {
 
   if $ok; then
     OOZEWALLS_OK=true
-    state_set oozewalls_zip "$(file_hash "$OOZEWALLS_ZIP")"
+    state_set oozewalls_commit "$(git -C "$OOZEWALLS_SRC" rev-parse HEAD)"
     ui_ok "OozeWalls instalado: $HOME/.local/bin/oozewalls"
     refresh_oozewalls
   else
@@ -839,7 +843,7 @@ show_plan() {
   ui_task "Descomprimir OozeShell.zip en $QS_DIR (el actual se respalda en $BACKUP_DIR)"
   if $OPT_NATIVE; then ui_task "Compilar el núcleo nativo de animaciones"; fi
   ui_task "Enlazar las configuraciones de $DOTFILES/.config en ~/.config"
-  if $OPT_OOZEWALLS; then ui_task "Descomprimir y compilar OozeWalls en $OOZEWALLS_SRC"; fi
+  if $OPT_OOZEWALLS; then ui_task "Descargar y compilar OozeWalls en $OOZEWALLS_SRC"; fi
   if $OPT_OOZELOGIN; then ui_task "Descargar OozeLogin en $OOZELOGIN_SRC, instalarlo y activar greetd"; fi
   if $OPT_CACHYEAC; then ui_task "Enlazar el asistente cachyeac y el comando play-fortnite (zsh)"; fi
   echo
@@ -915,12 +919,6 @@ if [ ! -f "$ZIP_FILE" ]; then
   exit 1
 fi
 ui_ok "Encontrado $(basename "$ZIP_FILE")"
-
-if [ -f "$OOZEWALLS_ZIP" ]; then
-  ui_ok "Encontrado $(basename "$OOZEWALLS_ZIP")"
-else
-  ui_info "No hay OozeWalls.zip: la opción del motor de fondos no aparecerá."
-fi
 
 if [ -L "$HOME/.config/hypr" ] && [ "$(readlink "$HOME/.config/hypr")" = "$DOTFILES/.config/hypr" ]; then
   IS_UPDATE=true
@@ -1088,15 +1086,12 @@ run_wizard() {
   else
     ui_info "Núcleo nativo no disponible (no hay nix-shell ni cmake)."
   fi
-  if [ -f "$OOZEWALLS_ZIP" ]; then
-    if ask_yes_no "¿Compilar el motor de fondos OozeWalls?" n \
-      "Escrito en Rust; tarda unos minutos. Luego lo eliges en Ajustes -> Wallpapers." \
-      "En Arch se instalan Rust y las librerías necesarias (sin Nix)." \
-      "En NixOS se usa un nix-shell temporal."; then
-      OPT_OOZEWALLS=true
-    fi
-  else
-    ui_info "No hay OozeWalls.zip en $DOTFILES: se omite esa pregunta."
+  if ask_yes_no "¿Compilar el motor de fondos OozeWalls?" n \
+    "Escrito en Rust; tarda unos minutos. Luego lo eliges en Ajustes -> Wallpapers." \
+    "Se descarga de $OOZEWALLS_REPO." \
+    "En Arch se instalan Rust y las librerías necesarias (sin Nix)." \
+    "En NixOS se usa un nix-shell temporal."; then
+    OPT_OOZEWALLS=true
   fi
 
   ui_wizard_section "Archivos existentes"
@@ -1747,8 +1742,8 @@ hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/share/oozeshell/qml")
 
 ### Motor OozeWalls
 
-OozeWalls viaja como `OozeWalls.zip` en la raíz de los dotfiles. El instalador lo
-extrae en `~/.local/share/oozewalls/src`, lo compila ahí y copia `oozewalls`,
+OozeWalls vive en https://github.com/oozeux/oozewalls. El instalador lo
+descarga en `~/.local/share/oozewalls/src`, lo compila ahí y copia `oozewalls`,
 `oozewalls-gui` y `oozewalls-live` a `~/.local/bin`. En NixOS compila dentro de
 `nix-shell shell.nix` (el del propio OozeWalls, con mpv, GL y wayland).
 

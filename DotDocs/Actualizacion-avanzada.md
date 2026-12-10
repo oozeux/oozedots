@@ -10,7 +10,7 @@ Sin opciones abre un menú (flechas y Enter) para elegir entre actualizar, solo 
 2. En Arch: opcionalmente actualiza el sistema, instala paquetes nuevos y refresca `tachidesk`.
 3. Extrae `OozeShell.zip` si cambió (respaldo en `~/.local/share/oozeshell/backups/`) y recompila el núcleo nativo si cambió el shell o Qt.
 4. Revisa enlaces y permisos, migra llamadas IPC antiguas de tus atajos (con respaldo) y reaplica `env.lua`.
-5. Si `OozeWalls.zip` cambió y ya lo tenías, lo recompila; después ofrece reiniciar OozeShell.
+5. Si el repositorio de OozeWalls cambió y ya lo tenías, lo recompila; después ofrece reiniciar OozeShell.
 
 ## Opciones
 

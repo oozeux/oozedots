@@ -7,7 +7,6 @@ Primer paso casi siempre: ejecutar el programa desde una terminal y leer el erro
 | Problema | Solución |
 | --- | --- |
 | `No se encontró .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
-| No aparece la pregunta de OozeWalls | Falta `OozeWalls.zip` en `~/dotfiles`. |
 | `No se encontró la carpeta de los dotfiles` | El repositorio debe estar en `~/dotfiles`. Si ejecutas el script desde otra carpeta, acepta que cree el acceso directo `~/dotfiles`. |
 | `No hay conexión a internet` | Conéctate a Wi-Fi o cable y vuelve a ejecutar; sin red fallará al descargar los programas. |
 | Cuadros vacíos, símbolos raros o letras con basura en un TTY | Ejecuta con `OOZE_UI=vt` (o `OOZE_UI=ascii`). Si los acentos salen mal, activa el modo UTF-8 de la consola con `unicode_start`. Detalles en [Interfaz](Interfaz.md). |

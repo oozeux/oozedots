@@ -53,6 +53,10 @@ overview {
     }
 }
 
+hotkey-overlay {
+    skip-at-startup
+}
+
 layer-rule {
     match namespace="^oozewalls$"
     place-within-backdrop false

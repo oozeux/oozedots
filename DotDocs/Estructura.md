@@ -21,7 +21,6 @@ dotfiles/
 ├── UPDATING.md           guía del actualizador
 ├── NixOSInstallation.md  dependencias para NixOS
 ├── OozeShell.zip         compilación única para todos los sistemas
-├── OozeWalls.zip         motor opcional de fondos en vivo (Rust)
 ├── git-update  nix-rofi  random-fastfetch  .zshrc
 ├── cachyeac.sh  cachyos-eac.zsh  EAC-CACHYOS.md   solo CachyOS
 ├── SuwayomiSetup.md      se genera al omitir Suwayomi en Arch

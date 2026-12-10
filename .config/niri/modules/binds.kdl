@@ -226,7 +226,7 @@ binds {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- quickbar toggle";
     }
     Mod+Shift+U {
-        spawn-sh "~/nix-home/installer/toggle.sh";
+        spawn-sh "~/oozenix/installer/toggle.sh";
     }
     Mod+Ctrl+N {
         spawn-sh "quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- sysmon toggle";

@@ -108,8 +108,8 @@ Sin opciones y en una terminal se abre un **menú con letras grandes** que se ma
 | `SCRIPT_DIR` | Carpeta real donde está el script. Si `~/dotfiles` no existe, el instalador ofrece crear un enlace de `~/dotfiles` a esta carpeta. |
 | `QS_DIR` | Dónde viven las configuraciones de Quickshell dentro del repositorio (`.config/quickshell`). |
 | `ZIP_FILE` | `~/dotfiles/OozeShell.zip`. Obligatorio. |
-| `OOZEWALLS_ZIP` | `~/dotfiles/OozeWalls.zip`. Opcional: sin él no se pregunta por OozeWalls. |
-| `OOZEWALLS_SRC` | Dónde se extrae y compila OozeWalls (`~/.local/share/oozewalls/src`). |
+| `OOZEWALLS_REPO` | Repositorio de OozeWalls (https://github.com/oozeux/oozewalls). |
+| `OOZEWALLS_SRC` | Dónde se descarga y compila OozeWalls (`~/.local/share/oozewalls/src`). |
 | `STAMP` | Fecha y hora de esta ejecución. Nombra los respaldos para que nunca choquen. |
 | `BACKUP_DIR` | Adonde se mueve una copia anterior de OozeShell (`~/.local/share/oozeshell/backups`). |
 | `STATE_FILE` | `~/.local/share/oozeshell/update-state`. Guarda la huella (sha256) de los zips instalados; el actualizador la compara para saber si cambiaron. |
@@ -148,7 +148,7 @@ Las funciones `ui_*` y `ask_*` ya no están en el script: viven en `lib/ui.sh`, 
 | `extract_oozeshell` | Mueve la carpeta `OozeShell` actual a los respaldos y descomprime la nueva. Comprueba que aparezca `OozeShell/shell.qml`; si no, o si `unzip` falla, restaura la anterior y el instalador se detiene. Después borra cualquier compilación nativa vieja y anota la huella del zip. |
 | `build_native` | Compila el núcleo nativo en C++ y anota el éxito en `NATIVE_OK`. |
 | `maybe_build_native_other` | Lo mismo, para sistemas que no son Arch. Usa `nix-shell` si existe. |
-| `extract_oozewalls` | Vacía `OOZEWALLS_SRC` **sin tocar `target`** (la caché de compilación) y descomprime `OozeWalls.zip` ahí. |
+| `sync_oozewalls` | Clona `OOZEWALLS_REPO` y reemplaza el contenido de `OOZEWALLS_SRC` **sin tocar `target`**. Si la descarga falla, no borra nada. |
 | `oozewalls_root` | Devuelve la carpeta que contiene `Cargo.toml` (en la raíz del zip o en una única subcarpeta). |
 | `install_oozewalls` | Ofrece compilar el motor de fondos OozeWalls (Rust). |
 | `migrate_ipc_binds` | Arregla llamadas IPC antiguas en tus atajos (ver Etapa 5). |
@@ -162,7 +162,7 @@ Solo en Arch: `pkg_installed`, `install_pkgs`, `install_first`, `check_hyprland`
 1. **Comprobación de root.** Se detiene si eres root. Los enlaces acabarían en `/root` y `makepkg` se niega a correr como root de todos modos.
 2. **Carpeta de dotfiles (`ensure_dotfiles`).** Si `~/dotfiles` no existe pero el script está junto a `OozeShell.zip` en otra carpeta (por ejemplo, un zip descargado de GitHub), ofrece crear un enlace `~/dotfiles` que apunte a esa carpeta. No mueve ni copia nada. En modo prueba no crea el enlace. Si tampoco es el caso, muestra el comando `git clone` y se detiene.
 3. **`OozeShell.zip`.** Se detiene si falta `~/dotfiles/OozeShell.zip` e indica que la descarga parece incompleta.
-4. **`OozeWalls.zip`.** Solo informa si falta; sin él no aparece la pregunta de OozeWalls.
+4. **OozeWalls.** No requiere archivos locales; se descarga solo si respondes que sí.
 5. **Detección de actualización.** Si `~/.config/hypr` ya es un enlace al repositorio, el script pasa a *modo actualización* (ver Etapa 6).
 6. **Detección del sistema (`detect_system`).** Ya no se pregunta «¿Estás instalando en Arch?»; se decide con `/etc/os-release` y `pacman` (`SYSTEM_KIND`):
    * `arch`: Arch y derivadas reconocidas, incluido CachyOS. Instala paquetes.
@@ -185,7 +185,7 @@ en secciones numeradas (6 en Arch, 4 en otras distribuciones). Los textos evitan
 | **2. Escritorio** | Arch: qué terminales (selección múltiple), activar servicios, Waybar y OozeLogin (descarga e instala `github.com/oozeux/oozelogin` y activa `greetd`; reemplaza tu gestor de sesión). Todas: herramientas heredadas (`swaync`, `swayosd`, `wlogout`; fuera de Arch solo se enlazan sus configuraciones). | `TERMS_SELECTED`, `OPT_SERVICES`, `OPT_WAYBAR`, `OPT_OOZELOGIN`, `INSTALL_LEGACY` |
 | **3. Programas extra** *(solo Arch)* | Tres selectores múltiples: desarrollo, juegos y utilidades (ver [Catálogo de programas extra](#catálogo-de-programas-extra)). Dejarlos sin marcar los omite. | `SEL_DEV`, `SEL_GAMING`, `SEL_UTIL` |
 | **4. Hardware e integraciones** *(solo Arch)* | Suwayomi (y si se arranca al terminar), variables de NVIDIA y, **solo en CachyOS**, enlazar `cachyeac` y `play-fortnite` (ver [EAC-CACHYOS.md](EAC-CACHYOS.md)). | `OPT_SUWAYOMI`, `OPT_SUWAYOMI_START`, `HAS_NVIDIA`, `OPT_CACHYEAC` |
-| **5. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls (esta pregunta solo aparece si existe `OozeWalls.zip`). | `OPT_NATIVE`, `OPT_OOZEWALLS` |
+| **5. Compilaciones opcionales** | Núcleo nativo de animación y motor OozeWalls. | `OPT_NATIVE`, `OPT_OOZEWALLS` |
 | **6. Archivos existentes** | Qué hacer si ya existe una configuración real en `~/.config`: preguntar cada vez, respaldar y reemplazar todo (opción sugerida) o conservar la tuya. | `CONFLICT_POLICY` |
 
 ### El selector múltiple (`ask_multi`)
@@ -344,7 +344,7 @@ llamar al IPC (`oozeshell apps open browser`). El script avisa si
 | **Arch: env.lua** | Respalda `hypr/modules/system/env.lua`, activa la línea de la sugerencia de Electron y, si dijiste que sí a NVIDIA, las dos líneas de NVIDIA. Funciona quitando el `--` inicial de las líneas comentadas. |
 | **Núcleo nativo: QML_IMPORT_PATH** | Si la compilación nativa funcionó, añade una línea a `env.lua` para que Quickshell encuentre el módulo. Tienes que cerrar sesión y volver a entrar una vez. |
 | **Modo actualización** | Solo si se detectó una instalación existente. Le dice a git que ignore los cambios locales en `hypr/modules/appearance/autogen`, porque OozeShell regenera esos archivos. Se imprime el comando para deshacerlo. |
-| **Motor OozeWalls** | Su propio paso, al final para que una compilación lenta no retrase lo demás. Solo si lo pediste y existe `OozeWalls.zip`. Ver [Compilaciones opcionales](#compilaciones-opcionales). |
+| **Motor OozeWalls** | Su propio paso, al final para que una compilación lenta no retrase lo demás. Solo si lo pediste. Ver [Compilaciones opcionales](#compilaciones-opcionales). |
 | **Resumen** | Muestra «LISTO» (o «CASI LISTO» si hay algo en `FAILED`, que además se lista y se guarda en un informe con `write_report`), explica en cuatro pasos qué hacer ahora (cerrar sesión, elegir Hyprland, `SUPER+I`) y muestra cómo iniciar OozeShell y qué partes opcionales están activas. |
 | **Reinicio** | Si hay terminal interactiva y no se usó `--yes`, pregunta si reiniciar ahora (por defecto no). Solo se reinicia si respondes que sí. |
 
@@ -369,8 +369,8 @@ los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuest
 
 | | |
 | --- | --- |
-| Origen | `~/dotfiles/OozeWalls.zip`. |
-| Código | Se extrae en `~/.local/share/oozewalls/src`. Si ya había una versión, se vacía esa carpeta **excepto `target`**, para reaprovechar la caché de compilación. |
+| Origen | https://github.com/oozeux/oozewalls |
+| Código | Se clona en `~/.local/share/oozewalls/src`. Si ya había una versión, se reemplaza **excepto `target`**, para reaprovechar la caché de compilación. |
 | Compilación | Se ejecuta `install.sh` desde esa carpeta; este llama a `cargo build --release`. |
 | Destino | `oozewalls`, `oozewalls-gui` y `oozewalls-live` en `~/.local/bin`, más el icono y la entrada del lanzador. |
 | Arch | Instala `rust` (si falta `cargo`), `pkgconf`, `mpv`, `wayland`, `libxkbcommon`, `mesa`, `libglvnd`, `fontconfig`, `freetype2`, `libx11`, `libxcursor`, `libxrandr`, `libxi`, `xdg-desktop-portal` y `xdg-desktop-portal-gtk`. **No usa Nix**: `install.sh` solo mira `/nix/store` si existe, y en Arch instala los programas directamente. |
@@ -399,9 +399,9 @@ los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuest
 | `~/.config/<nombre>` | Enlaces simbólicos, siempre. |
 | `<destino>.bak-<fecha>` | Había un archivo o carpeta real y dijiste que sí a moverlo. |
 | `~/.local/share/oozeshell/backups/OozeShell.bak-<fecha>` | Una copia anterior de OozeShell. |
-| `~/.local/share/oozeshell/update-state` | Siempre que se extrae OozeShell o se compila OozeWalls (huellas de los zips). |
+| `~/.local/share/oozeshell/update-state` | Siempre que se extrae OozeShell o se compila OozeWalls (huella del zip y commit de OozeWalls). |
 | `~/.local/share/oozeshell/qml/OozeShell/Native` | Compilación del núcleo nativo. |
-| `~/.local/share/oozewalls/src` | Código de OozeWalls extraído de `OozeWalls.zip` y su caché de compilación. |
+| `~/.local/share/oozewalls/src` | Código clonado de OozeWalls y su caché de compilación. |
 | `~/.config/fontconfig/conf.d/99-oozeshell-pixel.conf` | Arch, respaldo de iconos. |
 | `~/.config/hypr/modules/system/env.lua` (+ `.bak-<fecha>`) | Arch, y núcleo nativo. |
 | `~/.local/bin/oozeshell`, `oozewalls`, `oozewalls-gui`, `oozewalls-live`, `random-fastfetch` | Enlaces y compilaciones. |

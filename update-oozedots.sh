@@ -7,7 +7,7 @@ INSTALLER="$DOTFILES/install-oozedots.sh"
 NIXOS_MD="$DOTFILES/NixOSInstallation.md"
 QS_DIR="$DOTFILES/.config/quickshell"
 ZIP_FILE="$DOTFILES/OozeShell.zip"
-OOZEWALLS_ZIP="$DOTFILES/OozeWalls.zip"
+OOZEWALLS_REPO="https://github.com/oozeux/oozewalls"
 OOZEWALLS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls/src"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell"
@@ -45,8 +45,8 @@ CHANGED_FILES=""
 AUTOGEN_BAK=""
 CUR_ZIP=""
 INSTALLED_ZIP=""
-CUR_OW_ZIP=""
-INSTALLED_OW_ZIP=""
+CUR_OW_COMMIT=""
+INSTALLED_OW_COMMIT=""
 QT_RECORDED=""
 QT_NOW=""
 ARGS_GIVEN=false
@@ -221,8 +221,8 @@ oozewalls_installed() {
   [ -x "$HOME/.local/bin/oozewalls" ]
 }
 
-oozewalls_zip_changed() {
-  oozewalls_installed && [ -n "$CUR_OW_ZIP" ] && [ "$CUR_OW_ZIP" != "$INSTALLED_OW_ZIP" ]
+oozewalls_changed() {
+  oozewalls_installed && [ -n "$CUR_OW_COMMIT" ] && [ "$CUR_OW_COMMIT" != "$INSTALLED_OW_COMMIT" ]
 }
 
 # ── Descompresión de los zips ──
@@ -252,10 +252,18 @@ oozewalls_root() {
   return 1
 }
 
-extract_oozewalls() {
+sync_oozewalls() {
+  local tmp
+  command -v git >/dev/null 2>&1 || return 1
+  tmp="$(mktemp -d)" || return 1
+  if ! GIT_TERMINAL_PROMPT=0 git clone --quiet --depth 1 "$OOZEWALLS_REPO" "$tmp/src"; then
+    rm -rf "$tmp"
+    return 1
+  fi
   mkdir -p "$OOZEWALLS_SRC"
   find "$OOZEWALLS_SRC" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
-  unzip_to "$OOZEWALLS_ZIP" "$OOZEWALLS_SRC" || return 1
+  cp -a "$tmp/src/." "$OOZEWALLS_SRC/"
+  rm -rf "$tmp"
   oozewalls_root >/dev/null
 }
 
@@ -325,11 +333,10 @@ snapshot_state() {
   if [ -z "$INSTALLED_ZIP" ] && git -C "$DOTFILES" cat-file -e "HEAD:OozeShell.zip" 2>/dev/null; then
     INSTALLED_ZIP="$(git -C "$DOTFILES" show "HEAD:OozeShell.zip" | sha256sum | cut -d' ' -f1)"
   fi
-  if [ -f "$OOZEWALLS_ZIP" ]; then CUR_OW_ZIP="$(file_hash "$OOZEWALLS_ZIP")"; fi
-  INSTALLED_OW_ZIP="$(state_get oozewalls_zip)"
-  if [ -z "$INSTALLED_OW_ZIP" ] && git -C "$DOTFILES" cat-file -e "HEAD:OozeWalls.zip" 2>/dev/null; then
-    INSTALLED_OW_ZIP="$(git -C "$DOTFILES" show "HEAD:OozeWalls.zip" | sha256sum | cut -d' ' -f1)"
+  if oozewalls_installed; then
+    CUR_OW_COMMIT="$(GIT_TERMINAL_PROMPT=0 git ls-remote "$OOZEWALLS_REPO" HEAD 2>/dev/null | cut -f1 || true)"
   fi
+  INSTALLED_OW_COMMIT="$(state_get oozewalls_commit)"
   QT_RECORDED="$(state_get qt)"
   QT_NOW="$(qt_version)"
 }
@@ -358,7 +365,7 @@ nothing_to_do() {
   if [ "$BEHIND" -gt 0 ] || $FORCE || $SYSTEM; then return 1; fi
   if [ ! -d "$QS_DIR/OozeShell" ]; then return 1; fi
   if zip_changed; then return 1; fi
-  if oozewalls_zip_changed; then return 1; fi
+  if oozewalls_changed; then return 1; fi
   if qt_changed; then return 1; fi
   return 0
 }
@@ -959,17 +966,17 @@ ensure_rust() {
 update_oozewalls() {
   local dir ok=false
   if ! oozewalls_installed; then return 0; fi
-  if [ ! -f "$OOZEWALLS_ZIP" ]; then
-    ui_info "No se encontró OozeWalls.zip en $DOTFILES; el motor instalado se deja como está."
+  if ! $FORCE && [ -z "$CUR_OW_COMMIT" ]; then
+    ui_warn "No se pudo consultar $OOZEWALLS_REPO; el motor instalado se deja como está."
     return 0
   fi
-  if ! $FORCE && ! oozewalls_zip_changed; then
+  if ! $FORCE && ! oozewalls_changed; then
     ui_ok "OozeWalls está al día"
     return 0
   fi
   if ! ask_yes_no "OozeWalls cambió. ¿Recompilarlo ahora?" y \
     "Escrito en Rust; tarda unos minutos. Si dices que no, el binario viejo sigue funcionando." \
-    "El código se descomprime de OozeWalls.zip en $OOZEWALLS_SRC."; then
+    "El código se descarga de $OOZEWALLS_REPO en $OOZEWALLS_SRC."; then
     ui_info "Sin recompilar, SlideView y otras novedades del motor no estarán disponibles; OozeShell recorta la imagen mientras tanto."
     return 0
   fi
@@ -985,10 +992,10 @@ update_oozewalls() {
     fi
   fi
 
-  ui_task "Descomprimiendo OozeWalls.zip en $OOZEWALLS_SRC"
-  if ! extract_oozewalls; then
-    FAILED+=("oozewalls (descompresión)")
-    ui_warn "No se pudo descomprimir OozeWalls.zip; el motor instalado se deja como está."
+  ui_task "Descargando OozeWalls desde $OOZEWALLS_REPO"
+  if ! sync_oozewalls; then
+    FAILED+=("oozewalls (descarga)")
+    ui_warn "No se pudo descargar OozeWalls; el motor instalado se deja como está."
     return 0
   fi
   dir="$(oozewalls_root)"
@@ -1004,7 +1011,7 @@ update_oozewalls() {
   fi
 
   if $ok; then
-    state_set oozewalls_zip "$CUR_OW_ZIP"
+    state_set oozewalls_commit "$(git -C "$OOZEWALLS_SRC" rev-parse HEAD)"
     ui_ok "OozeWalls recompilado: $HOME/.local/bin/oozewalls"
     refresh_oozewalls
   else
@@ -1101,10 +1108,10 @@ main() {
 
   if $CHECK; then
     if zip_changed; then ui_info "OozeShell.zip es distinto del instalado."; fi
-    if oozewalls_zip_changed; then ui_info "OozeWalls.zip es distinto del instalado."; fi
+    if oozewalls_changed; then ui_info "Hay una versión nueva de OozeWalls."; fi
     if qt_changed; then ui_info "Qt cambió ($QT_RECORDED -> $QT_NOW): el núcleo nativo necesita recompilarse."; fi
     ui_rule
-    if [ "$BEHIND" -gt 0 ] || zip_changed || oozewalls_zip_changed || qt_changed; then
+    if [ "$BEHIND" -gt 0 ] || zip_changed || oozewalls_changed || qt_changed; then
       ui_big "HAY NOVEDADES" 1 yellow
       ui_center "Ejecuta update-oozedots.sh para aplicarlas" "$C_BOLD"
     else

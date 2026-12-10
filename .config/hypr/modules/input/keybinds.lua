@@ -347,7 +347,7 @@ hl.bind(mainMod .. " + ALT + M", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/qu
 hl.bind(mainMod .. " + ALT + T", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call -- theme toggle"))
 
 -- NixInstall Avances, just with Nix-home dotfiles
-hl.bind(mainMod .. "+ SHIFT + U", hl.dsp.exec_cmd("~/nix-home/installer/toggle.sh"))
+hl.bind(mainMod .. "+ SHIFT + U", hl.dsp.exec_cmd("~/oozenix/installer/toggle.sh"))
 
 -- Agents Toggle
 hl.bind(mainMod .. "+ F1", hl.dsp.exec_cmd("quickshell ipc -p ~/.config/quickshell/OozeShell/shell.qml call agent toggle"))
