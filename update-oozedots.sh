@@ -217,6 +217,16 @@ zip_changed() {
   [ -n "$CUR_ZIP" ] && [ "$CUR_ZIP" != "$INSTALLED_ZIP" ]
 }
 
+oozeaudio_works() {
+  local rc=0
+  "$DATA_DIR/bin/oozeaudio" --help >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ]
+}
+
+oozeaudio_missing() {
+  [ -f "$QS_DIR/OozeShell/native/oozeaudio/Makefile" ] && ! oozeaudio_works
+}
+
 oozewalls_installed() {
   [ -x "$HOME/.local/bin/oozewalls" ]
 }
@@ -367,6 +377,7 @@ nothing_to_do() {
   if zip_changed; then return 1; fi
   if oozewalls_changed; then return 1; fi
   if qt_changed; then return 1; fi
+  if oozeaudio_missing; then return 1; fi
   return 0
 }
 
@@ -654,7 +665,8 @@ extract_oozeshell() {
     ui_err "Falló la descompresión (o el zip no trae OozeShell/shell.qml); se restauró tu OozeShell anterior."
     return 1
   fi
-  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
+  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build" "$QS_DIR/OozeShell/native/oozeaudio/build"
+  rm -f "$QS_DIR/OozeShell/native/oozeaudio/oozeaudio"
   if [ -n "$backup" ]; then
     ui_ok "OozeShell anterior guardado en $backup"
   fi
@@ -689,6 +701,35 @@ update_oozeshell() {
   else
     EXTRACT_FAILED=true
     FAILED+=("OozeShell (descompresión)")
+  fi
+}
+
+update_oozeaudio() {
+  local src="$QS_DIR/OozeShell/native/oozeaudio"
+  local shellnix="$QS_DIR/OozeShell/native/shell.nix"
+  local ok=false
+  [ -f "$src/Makefile" ] || return 0
+  if ! $FORCE && ! $SHELL_CHANGED && oozeaudio_works; then
+    ui_ok "El backend de audio está al día"
+    return 0
+  fi
+
+  ui_task "Compilando el backend de audio (oozeaudio)"
+  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire; fi
+  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$shellnix" ]; then
+    nix-shell "$shellnix" --run "make -B -C '$src' install PREFIX='$DATA_DIR'" && ok=true
+  elif command -v make >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libpipewire-0.3; then
+    make -B -C "$src" install PREFIX="$DATA_DIR" && ok=true
+  fi
+  rm -f "$src/oozeaudio"
+
+  if $ok; then
+    RESTART_NEEDED=true
+    ui_ok "Backend de audio instalado en $DATA_DIR/bin/oozeaudio"
+  else
+    FAILED+=("oozeaudio (backend de audio)")
+    ui_warn "oozeaudio no compiló: OozeAudio y el ecualizador no funcionarán."
+    ui_more "Hacen falta make, un compilador C++17, pkg-config y libpipewire-0.3."
   fi
 }
 
@@ -1146,6 +1187,7 @@ main() {
   ui_phase "OozeShell" "OOZESHELL"
   update_oozeshell
   update_native
+  update_oozeaudio
 
   ui_phase "Enlaces y permisos" "ENLACES Y PERMISOS"
   link_configs

@@ -18,6 +18,10 @@ En Arch las instala el instalador. En NixOS usa [nix-home](https://github.com/sh
 | OozeLogin (opcional) | `greetd`, `greetd-tuigreet`, `polkit`, `qt6-wayland`, `make` |
 | Terminal | foot, kitty, alacritty, wezterm o ghostty |
 
+## Backend de audio (obligatorio desde 0.2.0)
+
+El instalador y el actualizador compilan `oozeaudio` en tu equipo y lo dejan en `~/.local/share/oozeshell/bin/`. Necesita `base-devel`, `pkgconf` y `pipewire` (en NixOS se usa `native/shell.nix`).
+
 ## Para compilar partes opcionales (Arch)
 
 | Parte | Paquetes |

@@ -2,33 +2,69 @@
 
 ## Estructura
 
-- `init.lua` → opciones generales, tecla líder (`Espacio`), instalación de lazy.nvim y keymaps globales (guardar, salir, splits, quitar resaltado, recargar tema).
-- `lazy-lock.json` → versiones fijadas de cada plugin.
-- `lua/plugins/` → un archivo por área; lazy.nvim los carga todos.
-  - `telescope.lua` → búsqueda de archivos, texto, buffers, git y diagnósticos (`<leader>f…`, `<leader>g…`).
-  - `treesitter.lua` → resaltado, indentación y textobjects.
-  - `matugen.lua` → colorscheme dinámico que se recarga solo al cambiar de wallpaper.
-  - `animations.lua` → scroll suave (`neoscroll.nvim`) y estela del cursor (`smear-cursor.nvim`).
-  - `ui.lua` → lualine, bufferline, guías de indentación, autopairs, comentarios, notificaciones, dashboard y which-key.
+| Archivo | Bloques |
+|---|---|
+| `init.lua` | Opciones, instalación de lazy.nvim, atajos globales, atajos estilo VSCodium y validación de compositores |
+| `lua/plugins/neo-tree.lua` | `collapse` y `expand` (flechas), `context_menu` (clic derecho), `copy_path` y opciones del árbol |
+| `lua/plugins/completion.lua` | Menú de autocompletado (blink.cmp): teclas, documentación y fuentes |
+| `lua/plugins/lsp.lua` | `nixd_settings` (opciones de NixOS), `hypr_stubs` (API `hl`), `kdl_root` (separa niri del resto de KDL), lista de servidores y atajos LSP |
+| `lua/plugins/treesitter.lua` | Parsers, resaltado, indentación y textobjects |
+| `lua/plugins/ui.lua` | Barra, pestañas, guías, dashboard y which-key |
+| `lua/plugins/animations.lua` | Scroll suave y estela del cursor |
+| `lua/plugins/telescope.lua`, `matugen.lua` | Búsqueda y tema |
 
-## Navegación sin árbol
-
-No hay explorador de archivos. Se navega con búsqueda:
+## Árbol
 
 | Atajo | Acción |
 |---|---|
-| `<leader>ff` | Buscar archivos |
-| `<leader>fr` | Archivos recientes |
-| `<leader>fg` | Buscar texto en el proyecto |
-| `<leader>fb` | Buffers abiertos |
-| `<Tab>` / `<S-Tab>` | Buffer siguiente / anterior |
-| `<leader>fk` | Ver todos los keymaps |
+| `Ctrl+b` / `Espacio e` | Abrir o cerrar |
+| `Espacio o` / `Espacio E` | Enfocar / mostrar archivo actual |
+| `Espacio g e` | Árbol de Git |
+| Clic / clic derecho | Abrir / menú |
+| `→` / `←` | Expandir / colapsar o subir |
+| `Ctrl+n` / `A` | Archivo / carpeta nueva |
+| `F2` / `Supr` | Renombrar / eliminar |
+| `Ctrl+c` `Ctrl+x` `Ctrl+v` | Copiar, cortar, pegar |
+| `Y` | Copiar ruta |
 
-Al abrir un directorio (`nvim .`) se usa netrw, que viene con Neovim.
+`Ctrl+b` ya no sube una página; usa `Ctrl+u` o `RePág`.
 
-## Animaciones
+## Autocompletado
 
-- Notificaciones (`nvim-notify`): aparecen con fundido y salen deslizándose (`fade_in_slide_out`) a 60 fps. El fondo sigue al colorscheme activo, así que cambia con matugen.
-- Scroll (`neoscroll.nvim`): anima `<C-u>`, `<C-d>`, `<C-b>`, `<C-f>`, `<C-y>`, `<C-e>`, `zt`, `zz` y `zb` con easing cuadrático. Se detiene en el final del archivo y respeta `scrolloff`.
-- Cursor (`smear-cursor.nvim`): deja una estela al saltar entre líneas y buffers. No se anima en modo inserción para no estorbar al escribir. Ajustes en `lua/plugins/animations.lua`: `stiffness` y `trailing_stiffness` controlan qué tan rápido se alcanza el destino; valores más bajos dan una estela más larga.
-- Para desactivar una, borra su bloque en `animations.lua`; `:Lazy clean` retira el plugin.
+Los servidores solo se activan si el programa está instalado.
+
+| Para | Programa | Qué da |
+|---|---|---|
+| NixOS | `nixd`, `nixfmt` | Paquetes, opciones y formato |
+| Hyprland Lua y Neovim | `lua-language-server` | API `hl.*` desde los stubs de Hyprland |
+| niri | `niri-lsp` | Autocompletado y diagnósticos de KDL |
+| Otros KDL | `kdl-lsp` | Solo diagnósticos |
+| Umbriel (TOML) | `taplo` | Sintaxis y formato, sin opciones propias de Umbriel |
+| Mango | ninguno | Palabras del archivo y validación al guardar |
+
+NixOS:
+
+```nix
+environment.systemPackages = with pkgs; [ nixd nixfmt lua-language-server taplo tree-sitter gcc fd ripgrep ];
+```
+
+Arch:
+
+```sh
+sudo pacman -S lua-language-server taplo-cli kdl-lsp tree-sitter-cli gcc fd ripgrep
+```
+
+`niri-lsp`: `cargo install --git https://github.com/LemonTreeLT/niri-lsp`
+
+En Arch, `nixd` solo hace falta si editas archivos Nix.
+
+`nixd` busca las opciones en `/etc/nixos` usando el nombre del equipo. Si tu flake está en otra ruta, cámbiala en `nixd_settings`.
+
+## Treesitter
+
+`nvim-treesitter` está archivado desde abril de 2026. Se usa la versión fijada en `lazy-lock.json`; requiere Neovim 0.12 y `tree-sitter`.
+
+## Primer arranque
+
+1. `:Lazy sync`
+2. `:checkhealth vim.lsp`

@@ -365,9 +365,35 @@ extract_oozeshell() {
   if [ -n "$backup" ]; then
     ui_ok "OozeShell anterior guardado en $backup"
   fi
-  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
+  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build" "$QS_DIR/OozeShell/native/oozeaudio/build"
+  rm -f "$QS_DIR/OozeShell/native/oozeaudio/oozeaudio"
   state_set zip "$(file_hash "$zip")"
   ui_ok "OozeShell descomprimido en $QS_DIR/OozeShell"
+}
+
+# ── Backend de audio ──
+build_oozeaudio() {
+  local src="$QS_DIR/OozeShell/native/oozeaudio"
+  local shellnix="$QS_DIR/OozeShell/native/shell.nix"
+  local prefix="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell"
+  local ok=false
+  [ -f "$src/Makefile" ] || return 0
+  ui_task "Compilando el backend de audio (oozeaudio)"
+  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire; fi
+  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$shellnix" ]; then
+    nix-shell "$shellnix" --run "make -B -C '$src' install PREFIX='$prefix'" && ok=true
+  elif command -v make >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libpipewire-0.3; then
+    make -B -C "$src" install PREFIX="$prefix" && ok=true
+  fi
+  rm -f "$src/oozeaudio"
+  if $ok; then
+    ui_ok "Backend de audio instalado en $prefix/bin/oozeaudio"
+  else
+    ui_warn "oozeaudio no compiló: OozeAudio y el ecualizador no funcionarán."
+    ui_more "Hacen falta make, un compilador C++17, pkg-config y libpipewire-0.3."
+    FAILED+=("oozeaudio (backend de audio)")
+  fi
+  return 0
 }
 
 # ── Núcleo nativo ──
@@ -841,6 +867,7 @@ show_plan() {
     ui_task "No se instalan paquetes; la lista de dependencias queda en $NIXOS_MD"
   fi
   ui_task "Descomprimir OozeShell.zip en $QS_DIR (el actual se respalda en $BACKUP_DIR)"
+  ui_task "Compilar el backend de audio (oozeaudio)"
   if $OPT_NATIVE; then ui_task "Compilar el núcleo nativo de animaciones"; fi
   ui_task "Enlazar las configuraciones de $DOTFILES/.config en ~/.config"
   if $OPT_OOZEWALLS; then ui_task "Descargar y compilar OozeWalls en $OOZEWALLS_SRC"; fi
@@ -1601,6 +1628,7 @@ MDEOF
       fi
     fi
   fi
+  build_oozeaudio
 
 # ── Rama de NixOS y otras distros ──
 else
@@ -1611,6 +1639,7 @@ else
   extract_oozeshell "$ZIP_FILE" || exit 1
 
   maybe_build_native_other
+  build_oozeaudio
 
   ui_step "Lista de dependencias"
   if [ -f "$NIXOS_MD" ]; then

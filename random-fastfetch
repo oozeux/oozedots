@@ -160,6 +160,53 @@ if [[ "$SOURCE" != "none" ]]; then
     esac
 fi
 
+# ── LOGOS ANIMADOS ──
+declare -A ANIMATIONS=([Ooze3D]=3d [OozeGoteo]=goteo [OozeDestello]=destello [OozeGelatina]=gelatina)
+
+find_animator() {
+    local dir
+    for dir in "${OOZESHELL_DIR:-}" "$HOME/.config/quickshell/OozeShell" "$HOME/.config/quickshell/oozeshell"; do
+        if [[ -n "$dir" && -f "$dir/Tools/ooze-anim.py" ]]; then
+            echo "$dir/Tools/ooze-anim.py"
+            return
+        fi
+    done
+    return 1
+}
+
+animates_images() {
+    [[ -z "${TMUX:-}" && ( -n "${KITTY_WINDOW_ID:-}" || "${TERM:-}" == "xterm-kitty" ) ]]
+}
+
+LOGO_NAME="${CFG[fastfetchLogo]-}"
+ANIM_STYLE=""
+[[ -n "$LOGO_NAME" ]] && ANIM_STYLE="${ANIMATIONS[$LOGO_NAME]-}"
+
+if [[ "$SOURCE" == "ansi" && -n "$ANIM_STYLE" ]] &&
+    command -v python3 >/dev/null 2>&1 && ANIMATOR="$(find_animator)"; then
+    ANIM_ARGS=(--style "$ANIM_STYLE")
+    if [[ "${CFG[fastfetchLogoTheme]-}" != "false" && -n "${CFG[fastfetchLogoColor]-}" ]]; then
+        ANIM_ARGS+=(--color "${CFG[fastfetchLogoColor]}")
+    fi
+    if animates_images && GIF="$(python3 "$ANIMATOR" "${ANIM_ARGS[@]}" --gif)"; then
+        LOGO_ARGS=(--logo "$GIF" --logo-type kitty --logo-animation-frame 0)
+        ROWS=13
+        [[ "$ANIM_STYLE" == "goteo" ]] && ROWS=15
+        LAYOUT_ARGS+=(--logo-width 22 --logo-height "$ROWS")
+    elif [[ "$POSITION" != "top" && "$POSITION" != "right" ]]; then
+        if [[ "$MARGINS" == "true" ]]; then
+            for side in Top Left; do
+                value="${CFG[fastfetchPad$side]-}"
+                is_uint "$value" && ANIM_ARGS+=("--${side,,}" "$value")
+            done
+        fi
+        exec python3 "$ANIMATOR" "${ANIM_ARGS[@]}" \
+            --config "$CONFIG" \
+            "${LAYOUT_ARGS[@]}" \
+            "$@"
+    fi
+fi
+
 # ── EJECUCIÓN ──
 exec fastfetch \
     --config "$CONFIG" \

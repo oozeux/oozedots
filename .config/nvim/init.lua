@@ -19,7 +19,6 @@ vim.opt.ignorecase     = true
 vim.opt.smartcase      = true
 vim.opt.clipboard      = "unnamedplus"
 
--- Tecla líder → Espacio
 vim.g.mapleader      = " "
 vim.g.maplocalleader = " "
 
@@ -90,8 +89,45 @@ map("n", "<Esc>", "<cmd>nohlsearch<CR>", {
 
 
 -- ── Tema (matugen) ───────────────────────────────────────────
--- El tema se aplica y recarga solo (ver lua/plugins/matugen.lua).
 map("n", "<leader>tr", "<cmd>MatugenReload<CR>", {
   desc = "Recargar tema de Matugen",
 })
 
+
+
+-- ── Atajos estilo VSCodium ──────────────────────────────────
+
+map({ "n", "i", "v" }, "<C-s>", "<Esc><cmd>w<CR>", {
+  desc = "Guardar archivo",
+})
+
+map("n", "<C-p>", "<cmd>Telescope find_files<CR>", {
+  desc = "Buscar archivos",
+})
+
+
+-- ── Validar compositores al guardar ─────────────────────────
+
+local config_home = vim.env.XDG_CONFIG_HOME or (vim.env.HOME .. "/.config")
+
+local validators = {
+  niri    = { "niri", "validate", "-c", config_home .. "/niri/config.kdl" },
+  mango   = { "mango", "-c", config_home .. "/mango/config.conf", "-p" },
+  umbriel = { "umbriel", "config", "validate" },
+  hypr    = { "Hyprland", "--verify-config", "-c", config_home .. "/hypr/hyprland.lua" },
+}
+
+vim.api.nvim_create_autocmd("BufWritePost", {
+  callback = function(ev)
+    local file = vim.api.nvim_buf_get_name(ev.buf)
+    for name, cmd in pairs(validators) do
+      if vim.startswith(file, config_home .. "/" .. name .. "/") and vim.fn.executable(cmd[1]) == 1 then
+        vim.system(cmd, { text = true }, vim.schedule_wrap(function(out)
+          if out.code ~= 0 then
+            vim.notify((out.stderr or "") .. (out.stdout or ""), vim.log.levels.ERROR, { title = name })
+          end
+        end))
+      end
+    end
+  end,
+})
