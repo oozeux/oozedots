@@ -2,7 +2,22 @@
 
 set -Eeuo pipefail
 
+# ── Entrada principal: TUI ──
+if [ "$#" -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${OOZE_NO_TUI:-}" ] && [ -x "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/oozedots" ]; then
+  exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/oozedots" instalar
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+# ── Emulación ──
+if [ -z "${OOZE_EMULATING:-}" ]; then
+  for _arg in "$@"; do
+    if [ "$_arg" = "--emulate" ]; then
+      . "$SCRIPT_DIR/lib/emulate.sh"
+      emulate_run "${BASH_SOURCE[0]}" "$@"
+    fi
+  done
+fi
 DOTFILES="$HOME/dotfiles"
 NIXOS_MD="$DOTFILES/NixOSInstallation.md"
 QS_DIR="$DOTFILES/.config/quickshell"
@@ -16,6 +31,7 @@ HAS_NVIDIA=false
 SUWAYOMI_OK=false
 NATIVE_OK=false
 OOZEWALLS_OK=false
+OOZEAUDIO_OK=false
 NATIVE_PREFIX="$HOME/.local/share/oozeshell/qml"
 AUR_HELPER=""
 FAILED=()
@@ -28,6 +44,7 @@ SYSTEM_LABEL=""
 MIN_FREE_KB=6291456
 ZIP_FILE="$DOTFILES/OozeShell.zip"
 OOZEWALLS_REPO="https://github.com/oozeux/oozewalls"
+OOZEAUDIO_REPO="https://github.com/oozeux/oozeaudio"
 OOZEWALLS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls/src"
 STATE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/update-state"
 TERMS_SELECTED=()
@@ -44,6 +61,7 @@ OPT_SUWAYOMI=false
 OPT_SUWAYOMI_START=false
 OPT_NATIVE=false
 OPT_OOZEWALLS=false
+OPT_OOZEAUDIO=true
 OPT_OOZELOGIN=false
 OOZELOGIN_OK=false
 OOZELOGIN_REPO="https://github.com/oozeux/oozelogin"
@@ -63,124 +81,12 @@ fi
 source "$UI_LIB"
 
 # ── Catálogo de programas ──
-declare -A EXTRA_PKGS=(
-  ["neovim"]="neovim"
-  ["vscodium"]="vscodium-bin"
-  ["lazygit"]="lazygit"
-  ["github-cli"]="github-cli"
-  ["jdk21"]="jdk21-openjdk"
-  ["python-pip"]="python-pip"
-  ["uv"]="uv"
-  ["ruff"]="ruff"
-  ["tree"]="tree"
-  ["ripgrep"]="ripgrep"
-  ["lutris"]="lutris"
-  ["wine"]="wine"
-  ["gamemode"]="gamemode"
-  ["mangohud"]="mangohud"
-  ["prismlauncher"]="prismlauncher"
-  ["protonplus"]="protonplus"
-  ["protontricks"]="protontricks"
-  ["goverlay"]="goverlay"
-  ["dolphin"]="dolphin"
-  ["yazi"]="yazi"
-  ["nomacs"]="nomacs"
-  ["flatpak"]="flatpak"
-  ["vim"]="vim"
-  ["wget"]="wget"
-  ["pw-viz"]="pw-viz"
-  ["udisks2"]="udisks2"
-  ["rtkit"]="rtkit"
-  ["greetd"]="greetd greetd-tuigreet"
-  ["bibata"]="bibata-cursor-theme"
-  ["quick3d"]="qt6-quick3d"
-)
-
-CATALOG_TERMS=(
-  "+foot|foot|Ligera y rápida (recomendada)"
-  "kitty|kitty|Fácil de usar y con muchas funciones"
-  "alacritty|alacritty|Minimalista y rápida"
-  "wezterm|wezterm|Configurable con Lua"
-  "ghostty|ghostty|Moderna, con aceleración por GPU"
-)
-
-CATALOG_DEV=(
-  "neovim|Neovim|Editor de texto para la terminal"
-  "vscodium|VSCodium|Editor de código (VS Code sin telemetría)"
-  "lazygit|LazyGit|Interfaz de terminal para Git"
-  "github-cli|GitHub CLI|El comando gh para usar GitHub"
-  "jdk21|JDK 21|Java (OpenJDK 21) para desarrollo"
-  "python-pip|Python pip|Instalador de paquetes de Python"
-  "uv|uv|Gestor rápido de paquetes y entornos de Python"
-  "ruff|ruff|Revisor y formateador de código Python"
-  "tree|tree|Muestra las carpetas como un árbol"
-  "ripgrep|ripgrep|Búsqueda muy rápida dentro de archivos"
-)
-
-CATALOG_GAMING=(
-  "lutris|Lutris|Gestor de juegos de varias plataformas"
-  "wine|Wine|Ejecuta programas de Windows"
-  "gamemode|GameMode|Mejora el rendimiento mientras juegas"
-  "mangohud|MangoHud|Muestra FPS y uso del equipo en los juegos"
-  "prismlauncher|PrismLauncher|Lanzador de Minecraft"
-  "protonplus|ProtonPlus|Gestiona versiones de Proton y Wine"
-  "protontricks|Protontricks|Ajustes de Wine para juegos de Steam"
-  "goverlay|GOverlay|Interfaz gráfica para MangoHud y similares"
-)
-
-CATALOG_UTIL=(
-  "dolphin|Dolphin|Administrador de archivos con ventanas"
-  "yazi|Yazi|Administrador de archivos para la terminal"
-  "nomacs|Nomacs|Visor de imágenes"
-  "flatpak|Flatpak|Permite instalar apps en formato Flatpak"
-  "vim|Vim|Editor de texto clásico de terminal"
-  "wget|wget|Descarga archivos desde la terminal"
-  "pw-viz|pw-viz|Muestra las conexiones de audio de PipeWire"
-  "udisks2|udisks2|Montaje de discos y memorias USB"
-  "bibata|Cursor Bibata|Tema de cursor del ratón"
-  "quick3d|Qt Quick 3D|Módulo extra de Qt que antes venía en los extras"
-  "rtkit|rtkit|Prioridad de tiempo real para audio (solo se instala)"
-  "greetd|greetd y tuigreet|Solo se instalan; no se configuran ni se activan"
-)
-
-declare -A EXTRA_LABEL=()
-index_catalog() {
-  local entry id label
-  for entry in "$@"; do
-    entry="${entry#+}"
-    IFS='|' read -r id label _ <<< "$entry"
-    EXTRA_LABEL["$id"]="$label"
-  done
-}
-index_catalog "${CATALOG_TERMS[@]}" "${CATALOG_DEV[@]}" "${CATALOG_GAMING[@]}" "${CATALOG_UTIL[@]}"
-
-ui_labels() {
-  local out="" id
-  for id in "$@"; do out="${out:+$out, }${EXTRA_LABEL[$id]:-$id}"; done
-  printf '%s' "${out:-Ninguno}"
-}
-
-extra_packages() {
-  local id p
-  for id in "${SEL_DEV[@]}" "${SEL_GAMING[@]}" "${SEL_UTIL[@]}"; do
-    for p in ${EXTRA_PKGS[$id]:-$id}; do printf '%s\n' "$p"; done
-  done | awk '!seen[$0]++'
-}
-
-multi_installed() {
-  local p
-  if ! $IS_ARCH || ! command -v pacman >/dev/null 2>&1; then
-    printf 'false'
-    return 0
-  fi
-  for p in ${EXTRA_PKGS[$1]:-$1}; do
-    if ! pacman -Qq "$p" >/dev/null 2>&1; then
-      printf 'false'
-      return 0
-    fi
-  done
-  printf 'true'
-}
+CATALOG_LIB="$SCRIPT_DIR/lib/catalog.sh"
+if [ ! -r "$CATALOG_LIB" ]; then
+  printf 'Falta %s. Descarga de nuevo los dotfiles completos (git pull) y vuelve a ejecutarlo.\n' "$CATALOG_LIB" >&2
+  exit 1
+fi
+source "$CATALOG_LIB"
 
 # ── Cuestionario ──
 show_about() {
@@ -365,33 +271,32 @@ extract_oozeshell() {
   if [ -n "$backup" ]; then
     ui_ok "OozeShell anterior guardado en $backup"
   fi
-  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build" "$QS_DIR/OozeShell/native/oozeaudio/build"
-  rm -f "$QS_DIR/OozeShell/native/oozeaudio/oozeaudio"
+  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
   state_set zip "$(file_hash "$zip")"
   ui_ok "OozeShell descomprimido en $QS_DIR/OozeShell"
 }
 
-# ── Backend de audio ──
-build_oozeaudio() {
-  local src="$QS_DIR/OozeShell/native/oozeaudio"
-  local shellnix="$QS_DIR/OozeShell/native/shell.nix"
-  local prefix="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell"
-  local ok=false
-  [ -f "$src/Makefile" ] || return 0
-  ui_task "Compilando el backend de audio (oozeaudio)"
-  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire; fi
-  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$shellnix" ]; then
-    nix-shell "$shellnix" --run "make -B -C '$src' install PREFIX='$prefix'" && ok=true
-  elif command -v make >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libpipewire-0.3; then
-    make -B -C "$src" install PREFIX="$prefix" && ok=true
+# ── OozeAudio ──
+install_oozeaudio() {
+  local script
+  script="$(oozeshell_tools)/oozeaudio-install.sh"
+  if ! $OPT_OOZEAUDIO; then
+    return 0
   fi
-  rm -f "$src/oozeaudio"
-  if $ok; then
-    ui_ok "Backend de audio instalado en $prefix/bin/oozeaudio"
+  ui_task "Instalando OozeAudio desde $OOZEAUDIO_REPO"
+  if [ ! -f "$script" ]; then
+    ui_warn "Esta versión de OozeShell no trae oozeaudio-install.sh."
+    FAILED+=("oozeaudio (sin instalador)")
+    return 0
+  fi
+  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire git; fi
+  if OOZEAUDIO_REPO="$OOZEAUDIO_REPO" bash "$script" install; then
+    OOZEAUDIO_OK=true
+    ui_ok "OozeAudio instalado: $(bash "$script" detect)"
   else
-    ui_warn "oozeaudio no compiló: OozeAudio y el ecualizador no funcionarán."
-    ui_more "Hacen falta make, un compilador C++17, pkg-config y libpipewire-0.3."
-    FAILED+=("oozeaudio (backend de audio)")
+    ui_warn "OozeAudio no se instaló: Ajustes -> OozeAudio y el ecualizador mostrarán un error."
+    ui_more "Reintenta con:  bash $script install   (o con el botón «Instalar OozeAudio» en Ajustes -> OozeAudio)"
+    FAILED+=("oozeaudio")
   fi
   return 0
 }
@@ -795,8 +700,8 @@ preflight_checks() {
     else
       ui_warn "No hay conexión a internet."
       ui_more "Conéctate a una red (Wi-Fi o cable) y vuelve a ejecutar el instalador."
-      if $DRY_RUN; then
-        ui_more "Modo prueba: se continúa de todos modos."
+      if $DRY_RUN || [ -n "${OOZE_EMULATING:-}" ]; then
+        ui_more "Modo prueba o emulación: no se descarga nada, se continúa."
       elif ! ask_yes_no "¿Continuar de todos modos?" n \
         "Sin internet la instalación fallará al descargar los programas."; then
         ui_info "Cancelado. No se cambió nada."
@@ -867,7 +772,7 @@ show_plan() {
     ui_task "No se instalan paquetes; la lista de dependencias queda en $NIXOS_MD"
   fi
   ui_task "Descomprimir OozeShell.zip en $QS_DIR (el actual se respalda en $BACKUP_DIR)"
-  ui_task "Compilar el backend de audio (oozeaudio)"
+  if $OPT_OOZEAUDIO; then ui_task "Instalar OozeAudio (backend de audio y ecualizador) desde $OOZEAUDIO_REPO"; fi
   if $OPT_NATIVE; then ui_task "Compilar el núcleo nativo de animaciones"; fi
   ui_task "Enlazar las configuraciones de $DOTFILES/.config en ~/.config"
   if $OPT_OOZEWALLS; then ui_task "Descargar y compilar OozeWalls en $OOZEWALLS_SRC"; fi
@@ -888,6 +793,7 @@ reset_choices() {
   OPT_SUWAYOMI_START=false
   OPT_NATIVE=false
   OPT_OOZEWALLS=false
+  OPT_OOZEAUDIO=true
   OPT_OOZELOGIN=false
   OPT_CACHYEAC=false
   INSTALL_LEGACY=false
@@ -902,24 +808,44 @@ reset_choices() {
 }
 
 # ── Argumentos ──
-for arg in "$@"; do
-  case "$arg" in
+PRESET_FILE=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     -y|--yes) ASSUME_YES=true ;;
     -n|--dry-run) DRY_RUN=true ;;
+    --emulate) ;;
+    --preset)
+      if [ "$#" -lt 2 ] || [ ! -r "$2" ]; then
+        printf 'Falta el archivo de respuestas para --preset\n' >&2
+        exit 1
+      fi
+      PRESET_FILE="$2"
+      ASSUME_YES=true
+      shift
+      ;;
     -h|--help)
-      printf 'Uso: %s [-y|--yes] [-n|--dry-run]\n' "$0"
-      printf '  -y, --yes       acepta la respuesta sugerida en todas las preguntas (sin preguntar)\n'
-      printf '  -n, --dry-run   modo prueba: hace las preguntas y muestra el plan, sin cambiar nada\n'
+      printf 'Uso: %s [-y|--yes] [-n|--dry-run] [--emulate] [--preset ARCHIVO]\n' "$0"
+      printf '  -y, --yes          acepta la respuesta sugerida en todas las preguntas (sin preguntar)\n'
+      printf '  -n, --dry-run      modo prueba: hace las preguntas y muestra el plan, sin cambiar nada\n'
+      printf '  --emulate          emulación: corre TODO el instalador en una copia aislada y muestra\n'
+      printf '                     qué paquetes, enlaces y archivos cambiaría (OOZE_EMU_KEEP=1 conserva la copia)\n'
+      printf '  --preset ARCHIVO   usa las respuestas de un archivo CLAVE=valor (lo genera oozedots.sh)\n'
       printf '\nAspecto: OOZE_UI=rich|vt|ascii|plain lo fuerza (por defecto se detecta solo);\n'
       printf 'NO_COLOR quita los colores. En la consola de Linux (TTY) se elige vt.\n'
       exit 0
       ;;
     *)
-      printf 'Opción desconocida: %s\n' "$arg" >&2
+      printf 'Opción desconocida: %s\n' "$1" >&2
       exit 1
       ;;
   esac
+  shift
 done
+
+if [ -n "${OOZE_EMULATING:-}" ]; then
+  . "$SCRIPT_DIR/lib/emulate.sh"
+  emu_hooks
+fi
 
 # ── Bienvenida y comprobaciones ──
 ui_hero "OOZEDOTS" "Instalador interactivo · Hyprland + OozeShell"
@@ -929,6 +855,7 @@ ui_intro \
   "Si algo falla puedes volver a ejecutarlo: omite lo que ya está instalado."
 echo
 if $DRY_RUN; then ui_warn "MODO PRUEBA: se harán las preguntas, pero no se cambiará nada."; fi
+if [ -n "${OOZE_EMULATING:-}" ]; then ui_warn "EMULACIÓN: se ejecuta todo el instalador en una copia aislada; tu equipo no cambia."; fi
 
 if [ "$(id -u)" -eq 0 ]; then
   ui_err "No ejecutes este instalador como administrador (root)."
@@ -956,8 +883,63 @@ fi
 detect_system
 preflight_checks
 
+# ── Respuestas desde archivo ──
+preset_list() {
+  local -n target="$1"
+  local raw="$2" item items=()
+  target=()
+  IFS=',' read -r -a items <<< "$raw"
+  for item in "${items[@]}"; do
+    if [ -n "$item" ]; then target+=("$item"); fi
+  done
+}
+
+preset_bool() {
+  case "$1" in
+    true|1|yes|si|sí) printf 'true' ;;
+    *) printf 'false' ;;
+  esac
+}
+
+apply_preset() {
+  local key value h
+  AUR_HELPER=""
+  if $IS_ARCH; then
+    for h in paru yay; do
+      if command -v "$h" >/dev/null 2>&1; then AUR_HELPER="$h"; break; fi
+    done
+  fi
+  while IFS='=' read -r key value; do
+    case "$key" in
+      OPT_PARU|OPT_UPDATE|OPT_SERVICES|OPT_WAYBAR|OPT_OOZELOGIN|OPT_SUWAYOMI|OPT_SUWAYOMI_START|OPT_NATIVE|OPT_OOZEWALLS|OPT_OOZEAUDIO|OPT_CACHYEAC|INSTALL_LEGACY|HAS_NVIDIA)
+        printf -v "$key" '%s' "$(preset_bool "$value")"
+        ;;
+      TERMS) preset_list TERMS_SELECTED "$value" ;;
+      DEV) preset_list SEL_DEV "$value" ;;
+      GAMING) preset_list SEL_GAMING "$value" ;;
+      UTIL) preset_list SEL_UTIL "$value" ;;
+      CONFLICT_POLICY)
+        case "$value" in
+          backup|skip) CONFLICT_POLICY="$value" ;;
+          *) CONFLICT_POLICY="skip" ;;
+        esac
+        ;;
+    esac
+  done < "$PRESET_FILE"
+  if ! $IS_ARCH; then
+    OPT_PARU=false OPT_UPDATE=false OPT_SERVICES=false OPT_WAYBAR=false OPT_OOZELOGIN=false
+    OPT_SUWAYOMI=false OPT_SUWAYOMI_START=false OPT_CACHYEAC=false HAS_NVIDIA=false
+    TERMS_SELECTED=() SEL_DEV=() SEL_GAMING=() SEL_UTIL=()
+  fi
+  if $OPT_OOZELOGIN; then OOZELOGIN_LAYOUTS="$(detect_layouts)"; fi
+  case "$CONFLICT_POLICY" in
+    backup) CONFLICT_CHOICE="Respaldar y reemplazar todo" ;;
+    *) CONFLICT_CHOICE="Conservar mis archivos" ;;
+  esac
+}
+
 # ── Menú principal ──
-if ! $ASSUME_YES && $UI_TTY; then
+if [ -z "$PRESET_FILE" ] && ! $ASSUME_YES && $UI_TTY; then
   while true; do
     ask_choice MENU_CHOICE "¿Qué quieres hacer?" 1 \
       "Muévete con las flechas ($G_UD) y pulsa Enter." \
@@ -976,7 +958,7 @@ fi
 # ── Cuestionario ──
 run_wizard() {
   WIZ_INDEX=0
-  if $IS_ARCH; then WIZ_TOTAL=6; else WIZ_TOTAL=4; fi
+  if $IS_ARCH; then WIZ_TOTAL=7; else WIZ_TOTAL=5; fi
 
   ui_phase "Cuestionario" "CUESTIONARIO"
   ui_intro \
@@ -1103,6 +1085,17 @@ run_wizard() {
     fi
   fi
 
+  ui_wizard_section "OozeAudio (importante)"
+  if ask_yes_no "¿Instalar OozeAudio?" y \
+    "Es el backend de audio de OozeShell: salidas y entradas virtuales, enrutado por aplicación y ecualizador." \
+    "Es importante: si no lo instalas, Ajustes -> OozeAudio y el ecualizador mostrarán un error." \
+    "Podrás instalarlo después con el botón «Instalar OozeAudio» de esa página." \
+    "Se descarga de $OOZEAUDIO_REPO (en NixOS con su flake; en el resto se compila)."; then
+    OPT_OOZEAUDIO=true
+  else
+    OPT_OOZEAUDIO=false
+  fi
+
   ui_wizard_section "Compilaciones opcionales"
   if $IS_ARCH || command -v nix-shell >/dev/null 2>&1 || command -v cmake >/dev/null 2>&1; then
     if ask_yes_no "¿Compilar el núcleo nativo de animaciones?" n \
@@ -1155,6 +1148,7 @@ show_summary() {
   else
     ui_row "Configs de swaync y swayosd" "$(ui_yn "$INSTALL_LEGACY")"
   fi
+  ui_row "OozeAudio (audio y ecualizador)" "$(ui_yn "$OPT_OOZEAUDIO")"
   ui_row "Núcleo nativo de animaciones" "$(ui_yn "$OPT_NATIVE")"
   ui_row "Motor de fondos OozeWalls" "$(ui_yn "$OPT_OOZEWALLS")"
   ui_row "Archivos existentes" "$CONFLICT_CHOICE"
@@ -1164,12 +1158,17 @@ show_summary() {
 
 while true; do
   reset_choices
-  run_wizard
+  if [ -n "$PRESET_FILE" ]; then
+    apply_preset
+  else
+    run_wizard
+  fi
   show_summary
   if $DRY_RUN; then
     show_plan
     exit 0
   fi
+  if [ -n "$PRESET_FILE" ]; then break; fi
   ask_choice CONFIRM_CHOICE "¿Todo listo?" 1 \
     "Hasta ahora no se ha cambiado nada en tu equipo." \
     -- "Sí, empezar la instalación" "Cambiar mis respuestas" "Cancelar sin instalar"
@@ -1182,6 +1181,7 @@ done
 
 if $IS_ARCH; then UI_TOTAL=7; else UI_TOTAL=4; fi
 if $OPT_OOZEWALLS; then UI_TOTAL=$((UI_TOTAL + 1)); fi
+if $OPT_OOZEAUDIO; then UI_TOTAL=$((UI_TOTAL + 1)); fi
 if $OPT_OOZELOGIN; then UI_TOTAL=$((UI_TOTAL + 1)); fi
 
 # ── Rama de Arch ──
@@ -1249,7 +1249,7 @@ if $IS_ARCH; then
 
   check_hyprland() {
     local ver
-    ver="$(pacman -Q hyprland 2>/dev/null | awk '{print $2}')"
+    ver="$(pacman -Q hyprland 2>/dev/null | awk '{print $2}' || true)"
     ver="${ver#*:}"
     ver="${ver%%-*}"
     [ -n "$ver" ] || return 0
@@ -1628,7 +1628,6 @@ MDEOF
       fi
     fi
   fi
-  build_oozeaudio
 
 # ── Rama de NixOS y otras distros ──
 else
@@ -1639,7 +1638,6 @@ else
   extract_oozeshell "$ZIP_FILE" || exit 1
 
   maybe_build_native_other
-  build_oozeaudio
 
   ui_step "Lista de dependencias"
   if [ -f "$NIXOS_MD" ]; then
@@ -2022,6 +2020,13 @@ if $IS_UPDATE && git -C "$DOTFILES" rev-parse --is-inside-work-tree >/dev/null 2
   fi
 fi
 
+# ── OozeAudio ──
+if $OPT_OOZEAUDIO; then
+  ui_step "OozeAudio"
+  install_oozeaudio
+  echo
+fi
+
 # ── Motor OozeWalls ──
 if $OPT_OOZEWALLS; then
   ui_step "Motor OozeWalls"
@@ -2037,6 +2042,17 @@ if $OPT_OOZELOGIN; then
 fi
 
 # ── Resultado ──
+if [ -n "${OOZE_EMULATING:-}" ]; then
+  ui_rule
+  ui_big "SIMULADO" 2 green
+  ui_center "La emulación terminó: no se cambió nada en tu equipo" "$C_BOLD"
+  if [ "${#FAILED[@]}" -gt 0 ]; then
+    FAILED_LINES=()
+    for f in "${FAILED[@]}"; do FAILED_LINES+=("- $f"); done
+    ui_box "$C_YELLOW" "Avisos: esto NO se completaría" "${FAILED_LINES[@]}"
+  fi
+  exit 0
+fi
 write_report() {
   REPORT_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell/install-report-$STAMP.txt"
   mkdir -p "$(dirname "$REPORT_FILE")"
@@ -2082,6 +2098,11 @@ if ! command -v waybar >/dev/null 2>&1; then
 fi
 if $NATIVE_OK; then
   printf '  %sNúcleo nativo:%s  tras reiniciar, el log debe decir "[theme] núcleo nativo: activo"\n' "$C_BOLD" "$C_RESET"
+fi
+if $OOZEAUDIO_OK; then
+  printf '  %sOozeAudio:%s      busca "OozeAudio" en el launcher  ·  Ajustes -> OozeAudio  ·  oozeaudio hello\n' "$C_BOLD" "$C_RESET"
+elif ! $OPT_OOZEAUDIO; then
+  printf '  %sOozeAudio:%s      no instalado; Ajustes -> OozeAudio mostrará un error hasta que pulses "Instalar OozeAudio"\n' "$C_BOLD" "$C_RESET"
 fi
 if $OOZEWALLS_OK; then
   printf '  %sOozeWalls:%s      Ajustes -> Wallpapers -> motor OozeWalls (SlideView: Ajuste de la imagen)  ·  oozewalls status --json\n' "$C_BOLD" "$C_RESET"

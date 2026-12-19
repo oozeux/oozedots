@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# ── Módulo: oozedots (arranque) ──
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="$(dirname "$SELF")"
+VENV="${XDG_DATA_HOME:-$HOME/.local/share}/oozedots/venv"
+NIX_PY='python3.withPackages (ps: [ ps.textual ])'
+NIX_FLAKE_PY='(builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}.python3.withPackages (ps: [ ps.textual ])'
+
+usage() {
+  cat << 'USO'
+Uso: oozedots [sección] [opciones]
+
+  Centro de control de OozeDots: instalar, actualizar y desinstalar.
+  La primera vez prepara solo lo que necesita (Python + Textual):
+    NixOS   abre un nix-shell temporal, no instala nada en el sistema.
+    Otros   crea un entorno virtual en ~/.local/share/oozedots/venv, sin sudo.
+
+  Secciones: inicio, instalar, actualizar, desinstalar, registros
+
+  --classic   Usa el menú de texto en bash (sin Python)
+  -h, --help  Muestra esta ayuda
+USO
+}
+
+# ── Bloque: animación de espera ──
+FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+MARK_OK="✓"
+MARK_ERR="✗"
+if [ "${TERM:-}" = "linux" ] || [ "$(locale charmap 2>/dev/null)" != "UTF-8" ]; then
+  FRAMES=('|' '/' '-' '\')
+  MARK_OK="ok"
+  MARK_ERR="error"
+fi
+
+spin() {
+  local msg="$1" log pid rc i=0
+  shift
+  log="$(mktemp)"
+  "$@" >"$log" 2>&1 </dev/null &
+  pid=$!
+  printf '\033[?25l'
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r\033[K\033[36m%s\033[0m %s' "${FRAMES[i % ${#FRAMES[@]}]}" "$msg"
+    i=$((i + 1))
+    sleep 0.1
+  done
+  wait "$pid"
+  rc=$?
+  printf '\r\033[K\033[?25h'
+  if [ "$rc" -eq 0 ]; then
+    printf '\033[32m%s\033[0m %s\n' "$MARK_OK" "$msg"
+  else
+    printf '\033[31m%s\033[0m %s\n' "$MARK_ERR" "$msg"
+    tail -n 15 "$log" >&2
+  fi
+  rm -f "$log"
+  return "$rc"
+}
+trap 'printf "\033[?25h"' EXIT
+
+# ── Bloque: detección ──
+is_nixos() {
+  [ "${OOZE_SYSTEM:-}" = "nixos" ] && return 0
+  [ -n "${OOZE_SYSTEM:-}" ] && return 1
+  [ -e /etc/NIXOS ] || grep -qs '^ID=nixos' /etc/os-release
+}
+
+has_textual() {
+  "$1" -c 'import textual' >/dev/null 2>&1
+}
+
+launch() {
+  export PYTHONDONTWRITEBYTECODE=1
+  export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+  exec "$1" -m tui "${@:2}"
+}
+
+fallback_classic() {
+  printf '\nNo se pudo preparar Python + Textual. Abro el menú clásico en bash.\n' >&2
+  export OOZE_NO_TUI=1
+  exec bash "$ROOT/oozedots.sh" --classic
+}
+
+# ── Bloque: NixOS ──
+bootstrap_nix() {
+  local quoted=""
+  if [ "$#" -gt 0 ]; then printf -v quoted '%q ' "$@"; fi
+  if command -v nix-shell >/dev/null 2>&1 && spin "NixOS: preparando Python y Textual con nix-shell" nix-shell -p "$NIX_PY" --run true; then
+    OOZE_BOOTSTRAPPED=1 exec nix-shell -p "$NIX_PY" --run "exec $(printf '%q' "$SELF") $quoted"
+  fi
+  if command -v nix >/dev/null 2>&1; then
+    local flags=(--extra-experimental-features 'nix-command flakes')
+    if spin "NixOS: preparando Python y Textual con nix shell" nix "${flags[@]}" shell --impure --expr "$NIX_FLAKE_PY" --command true; then
+      OOZE_BOOTSTRAPPED=1 exec nix "${flags[@]}" shell --impure --expr "$NIX_FLAKE_PY" --command "$SELF" "$@"
+    fi
+  fi
+  return 1
+}
+
+# ── Bloque: entorno virtual (Arch y resto) ──
+bootstrap_venv() {
+  local py answer
+  py="$(command -v python3 || true)"
+  if [ -z "$py" ]; then
+    if command -v pacman >/dev/null 2>&1; then
+      printf 'Falta Python. Se instalará con: sudo pacman -S --needed python\n'
+      sudo pacman -S --needed --noconfirm python || return 1
+      py="$(command -v python3)"
+    else
+      printf 'Falta python3. Instálalo con el gestor de paquetes de tu distro y vuelve a ejecutar.\n' >&2
+      return 1
+    fi
+  fi
+  if [ ! -x "$VENV/bin/python" ]; then
+    printf 'Primera ejecución: se creará un entorno de Python en %s (sin sudo).\n' "$VENV"
+    if [ -t 0 ] && [ -z "${OOZE_YES:-}" ]; then
+      read -r -p '¿Continuar? [S/n] ' answer
+      case "$answer" in n|N|no|NO) return 1 ;; esac
+    fi
+    spin "Creando entorno virtual" "$py" -m venv "$VENV" || return 1
+  fi
+  if ! has_textual "$VENV/bin/python"; then
+    spin "Instalando Textual" "$VENV/bin/python" -m pip install --quiet --disable-pip-version-check -r "$ROOT/requirements.txt" || return 1
+  fi
+  has_textual "$VENV/bin/python" && launch "$VENV/bin/python" "$@"
+}
+
+# ── Bloque: principal ──
+main() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -h|--help) usage; exit 0 ;;
+      --classic) export OOZE_NO_TUI=1; exec bash "$ROOT/oozedots.sh" --classic ;;
+    esac
+  done
+  if [ "$(id -u)" -eq 0 ]; then
+    printf 'Ejecútalo como usuario normal, sin sudo.\n' >&2
+    exit 1
+  fi
+  if [ ! -t 0 ] || [ ! -t 1 ]; then
+    usage
+    exit 1
+  fi
+  if has_textual python3; then launch python3 "$@"; fi
+  if [ -n "${OOZE_BOOTSTRAPPED:-}" ]; then fallback_classic; fi
+  if is_nixos; then
+    bootstrap_nix "$@" || bootstrap_venv "$@" || fallback_classic
+  else
+    bootstrap_venv "$@" || fallback_classic
+  fi
+}
+
+main "$@"

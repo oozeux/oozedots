@@ -134,6 +134,13 @@ Si falta `lib/ui.sh`, el script se detiene con un mensaje claro en vez de
 ejecutarse a medias. La solución es volver a descargar los dotfiles
 (`git pull`).
 
+## Eventos y archivos relacionados
+
+- `ui_event TEXTO` añade una línea a `$OOZE_EVENTS` si la variable existe;
+  `ui_phase` y `ui_step` la usan. Ver [Aplicacion.md](Aplicacion.md).
+- `lib/tui.sh` (pantalla completa, teclado, paneles) y `lib/catalog.sh`
+  (catálogo de programas) los cargan `oozedots.sh` y, el segundo, el instalador.
+
 ## Cómo probarla
 
 Cada nivel se puede ver sin cambiar de terminal:

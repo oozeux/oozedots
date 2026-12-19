@@ -133,6 +133,13 @@ UI_KEY=""
 WIZ_INDEX="${WIZ_INDEX:-0}"
 WIZ_TOTAL="${WIZ_TOTAL:-0}"
 
+# ── Eventos ──
+ui_event() {
+  if [ -n "${OOZE_EVENTS:-}" ]; then
+    printf '%s\n' "$*" >> "$OOZE_EVENTS" 2>/dev/null || true
+  fi
+}
+
 # ── Fuente de letras grandes ──
 declare -A UI_FONT=(
   ["A"]=".#./#.#/###/#.#/#.#"
@@ -334,6 +341,7 @@ ui_phase() {
   printf '  %s%s%s\n' "$C_DIM" "$(ui_repeat "$G_H" $((UI_WIDTH - 2)))" "$C_RESET"
   if [ "$UI_PHASE_TOTAL" -gt 0 ]; then
     UI_PHASE=$((UI_PHASE + 1))
+    ui_event "phase|$UI_PHASE|$UI_PHASE_TOTAL|$title"
     pct=$((UI_PHASE * 100 / UI_PHASE_TOTAL))
     printf '\n  %sFASE %s/%s%s  %s%s%s\n' "$C_BOLD" "$UI_PHASE" "$UI_PHASE_TOTAL" "$C_RESET" \
       "$C_CYAN" "$(ui_bar "$UI_PHASE" "$UI_PHASE_TOTAL")" "$C_RESET"
@@ -343,6 +351,7 @@ ui_phase() {
 
 ui_step() {
   UI_STEP=$((UI_STEP + 1))
+  ui_event "step|$UI_STEP|$UI_TOTAL|$1"
   printf '\n%s%s%s PASO %s de %s %s %s%s\n' "$C_BOLD" "$C_CYAN" "$G_STEP" "$UI_STEP" "$UI_TOTAL" "$G_SEP" "$1" "$C_RESET"
   printf '  %s\n' "$(ui_bar "$UI_STEP" "$UI_TOTAL")"
 }

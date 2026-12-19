@@ -2,5 +2,5 @@
     "Lua.diagnostics.globals": [
         "hl"
     ],
-    "cmake.sourceDirectory": "/home/oozenix/dotfiles/OozeShell/native/AnimationController"
+    "cmake.sourceDirectory": "${workspaceFolder}/.config/quickshell/OozeShell/native/AnimationController"
 }

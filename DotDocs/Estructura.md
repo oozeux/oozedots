@@ -13,6 +13,10 @@ dotfiles/
 │   ├── VK-Th/themes/     tema de Vesktop
 │   └── starship.toml
 ├── DotDocs/              documentación detallada
+├── oozedots              arranque del TUI (prepara Python + Textual)
+├── tui/                  centro de control en Python (Textual)
+├── requirements.txt      dependencia del TUI
+├── oozedots.sh           menú clásico en bash
 ├── install-oozedots.sh   instalador
 ├── update-oozedots.sh    actualizador
 ├── uninstall-oozedots.sh desinstalador

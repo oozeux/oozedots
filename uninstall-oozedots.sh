@@ -8,6 +8,7 @@ DRY_RUN=false
 ASSUME_YES=false
 RESTORE=false
 OOZEWALLS=false
+KEEP_OOZEAUDIO=false
 REMOVED=0
 SKIPPED=0
 RESTORED=0
@@ -20,10 +21,13 @@ Uso: ./uninstall-oozedots.sh [opciones]
   --dry-run       muestra lo que haría sin cambiar nada
   --restore       recupera el respaldo *.bak-<fecha> más reciente de cada enlace
   --oozewalls     elimina también OozeWalls
+  --keep-oozeaudio  conserva el daemon OozeAudio (por defecto se elimina)
   -h, --help      muestra esta ayuda
 
 Solo se quitan enlaces que apunten a ~/dotfiles. El repositorio, los respaldos
-y los datos de ~/.local/share/oozeshell no se tocan.
+y los datos de ~/.local/share/oozeshell no se tocan. Del daemon OozeAudio se
+quitan el binario, su lanzador y el paquete de nix; se conservan audio.toml y
+los ajustes del ecualizador.
 
 Variables: OOZE_UI=rich|vt|ascii|plain fuerza el aspecto; NO_COLOR quita los colores.
 EOF
@@ -35,6 +39,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY_RUN=true ;;
     --restore) RESTORE=true ;;
     --oozewalls) OOZEWALLS=true ;;
+    --keep-oozeaudio) KEEP_OOZEAUDIO=true ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Opción desconocida: %s\n\n' "$1" >&2; usage >&2; exit 1 ;;
   esac
@@ -168,16 +173,49 @@ remove_oozewalls() {
   fi
 }
 
+oozeaudio_script() {
+  local candidate
+  for candidate in \
+    "$DOTFILES/.config/quickshell/OozeShell/Tools/oozeaudio-install.sh" \
+    "$HOME/.config/quickshell/OozeShell/Tools/oozeaudio-install.sh" \
+    "$HOME/.config/quickshell/oozeshell/Tools/oozeaudio-install.sh"; do
+    if [ -f "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+remove_oozeaudio() {
+  local script line args=(remove)
+  if ! script="$(oozeaudio_script)"; then
+    ui_warn "omitido: no encuentro oozeaudio-install.sh"
+    return 0
+  fi
+  if $DRY_RUN; then args+=(--dry-run); fi
+  while IFS= read -r line; do
+    case "$line" in
+      quit*) ui_ok "$line" ;;
+      aviso*) ui_warn "${line#aviso: }" ;;
+      *) ui_info "$line" ;;
+    esac
+  done < <(bash "$script" "${args[@]}" 2>&1 || true)
+}
+
 # ── Confirmación ──
 ui_hero "OOZEDOTS" "Desinstalador $G_SEP Hyprland + OozeShell" red
 if $DRY_RUN; then MODE_LABEL="Simulación (no cambia nada)"; else MODE_LABEL="Real"; fi
 ui_box "$C_CYAN" "Qué va a pasar" \
   "Se quitan solo los enlaces que apuntan a ${DOTFILES/#$HOME/\~}." \
-  "El repositorio, los respaldos y OozeShell no se tocan."
+  "El repositorio, los respaldos y OozeShell no se tocan." \
+  "El daemon OozeAudio se elimina; audio.toml y el ecualizador se conservan."
 printf '\n'
 ui_row "Modo" "$MODE_LABEL"
 ui_row "Restaurar respaldos" "$(ui_yn "$RESTORE")"
 ui_row "Quitar OozeWalls" "$(ui_yn "$OOZEWALLS")"
+if $KEEP_OOZEAUDIO; then OOZEAUDIO_LABEL=false; else OOZEAUDIO_LABEL=true; fi
+ui_row "Quitar OozeAudio (daemon)" "$(ui_yn "$OOZEAUDIO_LABEL")"
 
 if ! $ASSUME_YES && ! $DRY_RUN; then
   if [ ! -t 0 ]; then
@@ -188,6 +226,12 @@ if ! $ASSUME_YES && ! $DRY_RUN; then
     ui_info "Cancelado. No se cambió nada."
     exit 0
   fi
+fi
+
+# ── OozeAudio ──
+if ! $KEEP_OOZEAUDIO; then
+  ui_title "OozeAudio"
+  remove_oozeaudio
 fi
 
 # ── Enlaces ──

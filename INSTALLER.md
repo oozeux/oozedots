@@ -92,6 +92,8 @@ En Arch/CachyOS instala Papirus, Adwaita y hicolor, y escribe el tema en `gtk-3.
 | --- | --- |
 | `-y`, `--yes` | Acepta la respuesta sugerida a cada pregunta (modo desatendido, sin menú). |
 | `-n`, `--dry-run` | Modo prueba: hace el menú y las preguntas, muestra el plan y los archivos tuyos que chocarían, y termina sin cambiar nada. |
+| `--emulate` | Emulación: corre TODO el instalador en una copia aislada, con los comandos peligrosos interceptados, y al final informa qué paquetes, enlaces y archivos cambiaría. Ver [DotDocs/Emulacion.md](DotDocs/Emulacion.md). |
+| `--preset ARCHIVO` | Usa las respuestas de un archivo `CLAVE=valor` (lo genera `oozedots.sh`, ver [DotDocs/Aplicacion.md](DotDocs/Aplicacion.md)); salta el menú, el cuestionario y la confirmación. Con `--dry-run` muestra el plan. |
 | `-h`, `--help` | Muestra la ayuda. |
 
 Sin opciones y en una terminal se abre un **menú con letras grandes** que se maneja con las flechas y Enter. Sin terminal (por ejemplo, con una tubería) las preguntas vuelven a ser de texto: `S/n` y números.
@@ -127,7 +129,7 @@ Sin opciones y en una terminal se abre un **menú con letras grandes** que se ma
 
 ### Funciones auxiliares
 
-Las funciones `ui_*` y `ask_*` ya no están en el script: viven en `lib/ui.sh`, compartido con el actualizador y el desinstalador. Su detección de terminal, los niveles de símbolos (incluida la consola de Linux) y `OOZE_UI` se explican en [DotDocs/Interfaz.md](DotDocs/Interfaz.md).
+El catálogo de programas vive en `lib/catalog.sh`. Las funciones `ui_*` y `ask_*` ya no están en el script: viven en `lib/ui.sh`, compartido con el actualizador y el desinstalador. Su detección de terminal, los niveles de símbolos (incluida la consola de Linux) y `OOZE_UI` se explican en [DotDocs/Interfaz.md](DotDocs/Interfaz.md).
 
 | Función | Qué hace |
 | --- | --- |
@@ -136,7 +138,8 @@ Las funciones `ui_*` y `ask_*` ya no están en el script: viven en `lib/ui.sh`, 
 | `ui_big`, `ui_hero`, `ui_phase`, `ui_step` | Letras grandes de 5 filas con degradado, banner de bienvenida, títulos de fase y encabezados de paso con barra de progreso (`UI_TOTAL` es el número de pasos). |
 | `ui_key` | Lee una tecla (flechas incluidas) y la deja en `UI_KEY`. |
 | `ui_box`, `ui_row`, `ui_badge` | Caja con borde, fila con puntos y etiqueta de color. |
-| `show_plan` | Imprime el plan del modo `--dry-run`. Vigilar: es una lista escrita a mano de lo que hace cada etapa; si añades una acción nueva al instalador, añádela aquí o el plan quedará incompleto. |
+| `show_plan` | Imprime el plan del modo `--dry-run`. Vigilar: es una lista escrita a mano de lo que hace cada etapa; si añades una acción nueva al instalador, añádela aquí o el plan quedará incompleto. `--emulate` no tiene este problema porque ejecuta el código real. |
+| `emulate_run`, `emu_hooks` (`lib/emulate.sh`) | `emulate_run` prepara la copia aislada y lanza el instalador dentro; `emu_hooks` sustituye solo las funciones que descargan o compilan (OozeAudio, OozeWalls, OozeLogin, núcleo nativo). |
 | `show_about` | Pantalla «Ver qué incluye el instalador» del menú principal. |
 | `on_exit` | Detiene el mantenimiento de `sudo` y restaura el terminal (`ui_restore`), también con Ctrl+C. |
 | `resolve_conflict` | Aplica `CONFLICT_POLICY` cuando algo real bloquea un enlace. |
@@ -352,8 +355,18 @@ llamar al IPC (`oozeshell apps open browser`). El script avisa si
 
 ## Compilaciones opcionales
 
-Las dos son opcionales. Cada una viaja como un archivo comprimido en la raíz de
-los dotfiles y se pregunta en la sección **Compilaciones opcionales** del cuestionario.
+### OozeAudio (importante)
+
+Se pregunta en su propia sección, **OozeAudio (importante)**, y viene activado por defecto.
+
+| | |
+| --- | --- |
+| Origen | https://github.com/oozeux/oozeaudio, mediante `Tools/oozeaudio-install.sh` de OozeShell. |
+| Destino | `~/.local/share/oozeshell/bin/oozeaudio` (NixOS: perfil de Nix) y entrada `OozeAudio` en el launcher. |
+| Arch | Instala `base-devel`, `pkgconf`, `pipewire` y `git`. |
+| Si no lo instalas | Ajustes → OozeAudio y el ecualizador muestran un error hasta pulsar «Instalar OozeAudio». |
+
+Las dos siguientes son opcionales. Cada una se pregunta en la sección **Compilaciones opcionales** del cuestionario.
 
 ### Núcleo nativo de OozeShell (C++)
 

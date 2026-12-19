@@ -49,13 +49,16 @@ if $UPDATE_CONFIG; then
   done
 fi
 
-copy_once "$OOZE_SRC_SHELL" "$HOME_DIR/shell"
-
 if $START; then
   target="$CONFIG/quickshell/OozeShell"
-  [ -f "$target/shell.qml" ] || target="$HOME_DIR/shell"
+  if [ ! -f "$target/shell.qml" ]; then
+    copy_once "$OOZE_SRC_SHELL" "$HOME_DIR/shell"
+    target="$HOME_DIR/shell"
+  fi
   exec bash "$target/Tools/ooze-launch.sh" "$@"
 fi
+
+copy_once "$OOZE_SRC_SHELL" "$HOME_DIR/shell"
 
 for part in config home bin; do
   copy_once "$OOZE_SRC_DEFAULTS/$part" "$HOME_DIR/$part"
@@ -107,6 +110,23 @@ link "$HOME_DIR/home/.zshrc" "$HOME/.zshrc"
 for tool in "$HOME_DIR"/bin/*; do
   link "$tool" "$HOME/.local/bin/$(basename "$tool")"
 done
+
+# OozeAudio
+oozeaudio_script="$HOME_DIR/shell/Tools/oozeaudio-install.sh"
+if [ -f "$oozeaudio_script" ] && ! bash "$oozeaudio_script" detect >/dev/null 2>&1; then
+  echo "OozeAudio no está instalado. Es importante: sin él, Ajustes -> OozeAudio y el ecualizador mostrarán un error."
+  if [ -t 0 ]; then
+    read -r -p "¿Instalar OozeAudio ahora? [S/n] " answer || answer=""
+    case "$answer" in
+      n|N) echo "Omitido. Puedes instalarlo desde Ajustes -> OozeAudio." ;;
+      *) bash "$oozeaudio_script" install || echo "No se pudo instalar OozeAudio; el resto quedó listo." ;;
+    esac
+  else
+    echo "Instálalo con:  bash $oozeaudio_script install   (o desde Ajustes -> OozeAudio)"
+  fi
+elif [ -f "$oozeaudio_script" ]; then
+  bash "$oozeaudio_script" install >/dev/null 2>&1 || true
+fi
 
 # OozeWalls
 if ! command -v oozewalls >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/oozewalls" ] && [ -t 0 ]; then

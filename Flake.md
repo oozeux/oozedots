@@ -45,6 +45,14 @@ Reconstruye y ejecuta una vez, sin `sudo`:
 oozeshell-setup
 ```
 
+### OozeAudio
+
+Importante: es el backend de audio y el ecualizador.
+
+* **Con el módulo:** `programs.oozeshell.oozeaudio.enable = true;` lo instala desde su flake (`github:oozeux/oozeaudio`). Instala el daemon y la app gráfica, con su entrada en el launcher.
+* **Sin el módulo:** `oozeshell-setup` pregunta (por defecto sí) si instalarlo y registra la entrada del launcher. Si lo omites, Ajustes → OozeAudio muestra el botón «Instalar OozeAudio».
+* Con el módulo activo, `oozeshell-setup` solo registra la entrada del launcher.
+
 ### OozeWalls
 
 Hay tres casos y no se duplica nada:
@@ -71,7 +79,7 @@ Edita ahí: `~/.config` y `~/.local/bin` solo tienen enlaces a esta carpeta. Rec
 | `oozeshell-setup --replace` | Además reemplaza los enlaces de la instalación normal (`~/dotfiles`). |
 | `oozeshell-setup --update` | Respalda `~/OozeShell` completa y copia la versión nueva. |
 | `oozeshell-setup --update-config` | Respalda y renueva solo `config/`, `home/` y `bin/`; deja `shell/` como está. |
-| `oozeshell-start` | Arranca o reinicia el shell. |
+| `oozeshell-start` | Arranca o reinicia el shell. Con la instalación normal usa el de `~/dotfiles` y no copia nada. |
 | `oozeshell launcher toggle` | Envía una orden IPC. |
 
 Sin `--replace`, la instalación normal se conserva tal como está.
@@ -111,4 +119,5 @@ oozeshell-setup --update
 | Opciones | Lee `--replace`, `--update` o el modo de arranque. |
 | Copia editable | Copia a `~/OozeShell` solo lo que no existe. |
 | Enlaces | Apunta `~/.config` y `~/.local/bin` a esa carpeta, con respaldo. |
+| OozeAudio | Si no está instalado, pregunta (por defecto sí); siempre registra la entrada del launcher. |
 | OozeWalls | Si no está instalado, pregunta antes de instalarlo. |

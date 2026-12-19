@@ -1,6 +1,6 @@
 # Componentes opcionales
 
-OozeShell funciona sin ninguno.
+OozeShell funciona sin ninguno de estos componentes. OozeAudio no es opcional en la práctica: el instalador lo pregunta aparte, activado por defecto (ver Dependencias.md).
 
 ## Núcleo nativo de animación (C++)
 

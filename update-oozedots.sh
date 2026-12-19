@@ -2,12 +2,19 @@
 
 set -euo pipefail
 
+# ── Entrada principal: TUI ──
+if [ "$#" -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${OOZE_NO_TUI:-}" ] && [ -x "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/oozedots" ]; then
+  exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/oozedots" actualizar
+fi
+
 DOTFILES="$HOME/dotfiles"
 INSTALLER="$DOTFILES/install-oozedots.sh"
 NIXOS_MD="$DOTFILES/NixOSInstallation.md"
 QS_DIR="$DOTFILES/.config/quickshell"
 ZIP_FILE="$DOTFILES/OozeShell.zip"
 OOZEWALLS_REPO="https://github.com/oozeux/oozewalls"
+OOZEAUDIO_REPO="https://github.com/oozeux/oozeaudio"
+OOZEAUDIO_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozeaudio/src"
 OOZEWALLS_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/oozewalls/src"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/oozeshell"
@@ -217,14 +224,25 @@ zip_changed() {
   [ -n "$CUR_ZIP" ] && [ "$CUR_ZIP" != "$INSTALLED_ZIP" ]
 }
 
-oozeaudio_works() {
-  local rc=0
-  "$DATA_DIR/bin/oozeaudio" --help >/dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 2 ]
+oozeaudio_script() {
+  printf '%s/oozeaudio-install.sh\n' "$(oozeshell_tools)"
+}
+
+oozeaudio_bin() {
+  bash "$(oozeaudio_script)" detect 2>/dev/null
 }
 
 oozeaudio_missing() {
-  [ -f "$QS_DIR/OozeShell/native/oozeaudio/Makefile" ] && ! oozeaudio_works
+  [ -f "$(oozeaudio_script)" ] && ! oozeaudio_bin >/dev/null && [ "$(state_get oozeaudio_declined)" != "1" ]
+}
+
+oozeaudio_changed() {
+  local bin remote local_head
+  bin="$(oozeaudio_bin)" || return 1
+  [ "$bin" = "$DATA_DIR/bin/oozeaudio" ] && [ -d "$OOZEAUDIO_SRC/.git" ] || return 1
+  remote="$(GIT_TERMINAL_PROMPT=0 git ls-remote "$OOZEAUDIO_REPO" HEAD 2>/dev/null | cut -f1 || true)"
+  local_head="$(git -C "$OOZEAUDIO_SRC" rev-parse HEAD 2>/dev/null || true)"
+  [ -n "$remote" ] && [ "$remote" != "$local_head" ]
 }
 
 oozewalls_installed() {
@@ -378,6 +396,7 @@ nothing_to_do() {
   if oozewalls_changed; then return 1; fi
   if qt_changed; then return 1; fi
   if oozeaudio_missing; then return 1; fi
+  if oozeaudio_changed; then return 1; fi
   return 0
 }
 
@@ -665,8 +684,7 @@ extract_oozeshell() {
     ui_err "Falló la descompresión (o el zip no trae OozeShell/shell.qml); se restauró tu OozeShell anterior."
     return 1
   fi
-  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build" "$QS_DIR/OozeShell/native/oozeaudio/build"
-  rm -f "$QS_DIR/OozeShell/native/oozeaudio/oozeaudio"
+  rm -rf "$QS_DIR/OozeShell/native/AnimationController/build"
   if [ -n "$backup" ]; then
     ui_ok "OozeShell anterior guardado en $backup"
   fi
@@ -705,31 +723,50 @@ update_oozeshell() {
 }
 
 update_oozeaudio() {
-  local src="$QS_DIR/OozeShell/native/oozeaudio"
-  local shellnix="$QS_DIR/OozeShell/native/shell.nix"
-  local ok=false
-  [ -f "$src/Makefile" ] || return 0
-  if ! $FORCE && ! $SHELL_CHANGED && oozeaudio_works; then
-    ui_ok "El backend de audio está al día"
+  local script bin
+  script="$(oozeaudio_script)"
+  [ -f "$script" ] || return 0
+
+  if ! bin="$(oozeaudio_bin)"; then
+    if [ "$(state_get oozeaudio_declined)" = "1" ] && ! $FORCE; then return 0; fi
+    if ask_yes_no "OozeAudio no está instalado. ¿Instalarlo ahora?" y \
+      "Es importante: sin él Ajustes -> OozeAudio y el ecualizador mostrarán un error." \
+      "Se descarga de $OOZEAUDIO_REPO."; then
+      ui_task "Instalando OozeAudio"
+      if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire git; fi
+      if OOZEAUDIO_REPO="$OOZEAUDIO_REPO" bash "$script" install; then
+        state_set oozeaudio_declined 0
+        RESTART_NEEDED=true
+        ui_ok "OozeAudio instalado: $(oozeaudio_bin)"
+      else
+        FAILED+=("oozeaudio")
+        ui_warn "OozeAudio no se instaló. Reintenta con:  bash $script install"
+      fi
+    else
+      state_set oozeaudio_declined 1
+      ui_info "OozeAudio omitido. Puedes instalarlo desde Ajustes -> OozeAudio."
+    fi
     return 0
   fi
 
-  ui_task "Compilando el backend de audio (oozeaudio)"
-  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire; fi
-  if ! $IS_ARCH && [ -d /nix/store ] && command -v nix-shell >/dev/null 2>&1 && [ -f "$shellnix" ]; then
-    nix-shell "$shellnix" --run "make -B -C '$src' install PREFIX='$DATA_DIR'" && ok=true
-  elif command -v make >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists libpipewire-0.3; then
-    make -B -C "$src" install PREFIX="$DATA_DIR" && ok=true
+  if [ "$bin" != "$DATA_DIR/bin/oozeaudio" ]; then
+    ui_ok "OozeAudio lo gestiona el sistema ($bin); actualízalo con tu flake o gestor de paquetes"
+    bash "$script" install >/dev/null 2>&1 || true
+    return 0
   fi
-  rm -f "$src/oozeaudio"
 
-  if $ok; then
+  if ! $FORCE && ! oozeaudio_changed; then
+    ui_ok "OozeAudio está al día"
+    return 0
+  fi
+  ui_task "Actualizando OozeAudio desde $OOZEAUDIO_REPO"
+  if $IS_ARCH; then install_pkgs base-devel pkgconf pipewire git; fi
+  if OOZEAUDIO_REPO="$OOZEAUDIO_REPO" bash "$script" update; then
     RESTART_NEEDED=true
-    ui_ok "Backend de audio instalado en $DATA_DIR/bin/oozeaudio"
+    ui_ok "OozeAudio actualizado"
   else
-    FAILED+=("oozeaudio (backend de audio)")
-    ui_warn "oozeaudio no compiló: OozeAudio y el ecualizador no funcionarán."
-    ui_more "Hacen falta make, un compilador C++17, pkg-config y libpipewire-0.3."
+    FAILED+=("oozeaudio")
+    ui_warn "OozeAudio no se actualizó. Reintenta con:  bash $script update"
   fi
 }
 

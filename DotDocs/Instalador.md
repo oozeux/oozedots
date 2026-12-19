@@ -1,6 +1,6 @@
 # Instalador
 
-Para el resumen de instalación ver el [README](../README.md). Explicación bloque por bloque en [INSTALLER.md](../INSTALLER.md).
+El instalador se usa desde el [centro de control](TUI.md) (`./oozedots`); este documento describe lo que hace el script por debajo. Resumen en el [README](../README.md). Explicación bloque por bloque en [INSTALLER.md](../INSTALLER.md).
 
 ## Qué hace
 
@@ -27,6 +27,8 @@ Antes de preguntar nada, revisa el sistema, la conexión a internet, el espacio 
 | --- | --- |
 | `-y`, `--yes` | Acepta la respuesta sugerida a todo, sin menú. |
 | `-n`, `--dry-run` | Modo prueba: pregunta, muestra el plan y termina sin cambiar nada. |
+| `--emulate` | Emulación completa en una copia aislada; informa qué cambiaría ([detalles](Emulacion.md)). |
+| `--preset ARCHIVO` | Usa las respuestas de un archivo `CLAVE=valor` (lo genera `oozedots.sh`) y no pregunta nada. |
 | `-h`, `--help` | Muestra la ayuda. |
 
 ## Preguntas y qué responder
@@ -52,7 +54,7 @@ En las listas con casillas (terminales, desarrollo, juegos, utilidades) usa ↑/
 | `¿Iniciar Tachidesk justo después de instalarlo?` | No | Nunca arranca con el sistema. |
 | `¿Activar las variables de Nvidia en el env.lua de Hyprland?` | Según GPU | Comprueba con `lspci \| grep -i nvidia`. |
 | `¿Enlazar el asistente de Easy Anti-Cheat y el comando play-fortnite?` | No | Solo aparece en CachyOS. |
-| `¿Compilar el núcleo nativo de animaciones?` | Sí | Opcional, cerca de un minuto. |
+| `¿Compilar el núcleo nativo de animaciones?` | No | Opcional, cerca de un minuto. |
 | `¿Compilar el motor de fondos OozeWalls?` | No | Se descarga de https://github.com/oozeux/oozewalls. |
 | `Si ya tienes configuraciones en ~/.config, ¿qué hago?` | «Respaldar y reemplazar todo» | Nada se borra: lo tuyo pasa a `.bak-<fecha>`. Otras: preguntarme cada vez o conservar los tuyos. |
 | `¿Reemplazarlo por la versión de los dotfiles?` | Sí | Tu archivo pasa a `.bak-<fecha>`. |

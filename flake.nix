@@ -9,11 +9,17 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
+  inputs.oozeaudio = {
+    url = "github:oozeux/oozeaudio";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   outputs =
     {
       self,
       nixpkgs,
       oozewalls,
+      oozeaudio,
     }:
     let
       # Sistemas
@@ -196,6 +202,7 @@
           options.programs.oozeshell = {
             enable = lib.mkEnableOption "OozeShell";
             oozewalls.enable = lib.mkEnableOption "OozeWalls desde su flake";
+            oozeaudio.enable = lib.mkEnableOption "OozeAudio desde su flake";
             package = lib.mkOption {
               type = lib.types.package;
               default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
@@ -223,7 +230,8 @@
               waybar
             ])
             ++ lib.optional (pkgs ? hyprshutdown) pkgs.hyprshutdown
-            ++ lib.optional cfg.oozewalls.enable oozewalls.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            ++ lib.optional cfg.oozewalls.enable oozewalls.packages.${pkgs.stdenv.hostPlatform.system}.default
+            ++ lib.optional cfg.oozeaudio.enable oozeaudio.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
             programs.hyprland.enable = lib.mkDefault true;
             programs.zsh.enable = lib.mkDefault true;

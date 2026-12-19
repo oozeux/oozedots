@@ -41,15 +41,15 @@ Necesitas Arch o NixOS con internet y un usuario normal con `sudo`. El repositor
 sudo pacman -S --needed git
 git clone https://github.com/oozeux/oozedots.git ~/dotfiles
 cd ~/dotfiles
-chmod +x install-oozedots.sh
-./install-oozedots.sh
+./oozedots
 ```
 
-En NixOS usa `nix-shell -p git` en lugar del primer comando.
+En NixOS usa `nix-shell -p git` en lugar del primer comando; `./oozedots` abre solo un `nix-shell` temporal con Python y Textual.
 
-* Se abre un menú con letras grandes: elige **Instalación rápida** con las flechas y Enter, o **Personalizada** para decidir cada paso. Ejecútalo como usuario normal, nunca con `sudo`; `-y` acepta todas las respuestas sugeridas sin menú; `--dry-run` solo muestra el plan, sin cambiar nada.
-* Las listas de programas (terminales, desarrollo, juegos, utilidades) se marcan con `Espacio` y se confirman con `Enter`.
-* Si descargaste el repositorio en otra carpeta, el instalador ofrece crear el acceso directo `~/dotfiles`.
+* Se abre el **centro de control** (TUI): elige **Instalar**, deja el perfil **Recomendado** o personaliza, usa **Emular** para ver, sin cambiar nada, qué instalaría, y confirma. Verás una barra de progreso por fase y paso, y el registro en vivo. Ejecútalo como usuario normal, nunca con `sudo`.
+* La primera vez prepara Python y Textual con una animación de carga: en NixOS con `nix-shell` (sin tocar el sistema), en Arch y otros con un entorno en `~/.local/share/oozedots/venv`. Si algo falla, abre el menú clásico en bash (`./oozedots --classic`).
+* Las listas de programas (terminales, desarrollo, juegos, utilidades) se marcan con `Espacio`.
+* Si descargaste el repositorio en otra carpeta, el TUI ofrece crear el acceso directo `~/dotfiles`.
 * Si dudas en una pregunta, ve a [Instalador](DotDocs/Instalador.md).
 * Al terminar, cierra sesión y elige **Hyprland**.
 * `SUPER+I` muestra los atajos; `SUPER+L` elige monitor; `SUPER+G` el idioma.
@@ -62,10 +62,10 @@ Más detalle: [Dependencias](DotDocs/Dependencias.md) · [OozeShell](DotDocs/Ooz
 
 ```bash
 cd ~/dotfiles
-./update-oozedots.sh
+./oozedots actualizar
 ```
 
-`./update-oozedots.sh` abre un menú; `./update-oozedots.sh --check` solo informa si hay novedades. Opciones y actualización manual: [Actualización avanzada](DotDocs/Actualizacion-avanzada.md).
+También `./update-oozedots.sh` (abre la misma sección); `./update-oozedots.sh --check` solo informa si hay novedades. Opciones y actualización manual: [Actualización avanzada](DotDocs/Actualizacion-avanzada.md).
 
 ---
 
@@ -73,10 +73,12 @@ cd ~/dotfiles
 
 ```bash
 cd ~/dotfiles
-./uninstall-oozedots.sh
+./oozedots desinstalar
 ```
 
-Quita solo los enlaces simbólicos que apunten a `~/dotfiles`; no borra el repositorio ni los respaldos `*.bak-<fecha>`. Opciones: `--dry-run` muestra el plan sin cambiar nada, `--restore` recupera el respaldo más reciente de cada enlace, `--oozewalls` elimina también OozeWalls y `-y` no pregunta.
+También `./uninstall-oozedots.sh`.
+
+Quita solo los enlaces simbólicos que apunten a `~/dotfiles`; no borra el repositorio ni los respaldos `*.bak-<fecha>`. También elimina el daemon OozeAudio (binario, lanzador, entrada del launcher y paquete de nix); se conservan `audio.toml` y los ajustes del ecualizador. Si OozeAudio lo gestiona tu configuración de NixOS (`programs.oozeaudio.enable` o `programs.oozeshell.oozeaudio.enable`), el desinstalador lo avisa y hay que quitarlo de la configuración. Opciones: `--dry-run` muestra el plan sin cambiar nada, `--restore` recupera el respaldo más reciente de cada enlace, `--oozewalls` elimina también OozeWalls, `--keep-oozeaudio` conserva el daemon y `-y` no pregunta.
 
 ---
 
@@ -98,7 +100,7 @@ Primer paso: ejecutar el programa desde una terminal y leer el error.
 | --- | --- |
 | `No se encontró .../OozeShell.zip` | Pon `OozeShell.zip` en `~/dotfiles` y reejecuta. |
 | Se niega a ejecutarse | Úsalo como usuario normal, sin `sudo`. |
-| `Permission denied` | `chmod +x install-oozedots.sh` |
+| `Permission denied` | `chmod +x oozedots` |
 | No aparece nada tras iniciar sesión | `quickshell -c OozeShell` en una terminal y lee los errores. |
 | Barra o fondo no se ven | `SUPER+L` o `oozeshell monitor set auto`. |
 | Iconos o emoji como cuadros | Instala JetBrainsMono Nerd Font, Symbols Nerd Font Mono y `noto-fonts-emoji`. |
@@ -114,6 +116,8 @@ Lista completa: [Problemas](DotDocs/Problemas.md).
 | Archivo | Contenido |
 | --- | --- |
 | [Primeros pasos](DotDocs/Primeros-pasos.md) | Glosario, sistemas compatibles, qué revisar. |
+| [Centro de control (TUI)](DotDocs/TUI.md) | Arranque automático, pantallas y estructura del código. |
+| [Modo prueba y emulación](DotDocs/Emulacion.md) | `--dry-run` y `--emulate`: qué cambiaría el instalador sin tocar nada. |
 | [Instalador](DotDocs/Instalador.md) | Qué hace, preguntas y enlaces. |
 | [Dependencias](DotDocs/Dependencias.md) | Paquetes por grupo. |
 | [OozeShell](DotDocs/OozeShell.md) | Funciones, atajos e IPC. |
