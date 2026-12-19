@@ -1,3 +1,5 @@
 .config/vesktop/sessionData/
 /OozeWalls/
 .config/quickshell/OozeShell/
+__pycache__/
+*.pyc
