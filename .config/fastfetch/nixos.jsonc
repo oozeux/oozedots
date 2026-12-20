@@ -1,0 +1,186 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+
+  "logo": {
+    "source": "",
+    "type": "auto",
+    "width": 20,
+    "padding": {
+      "top": 3,
+      "left": 2,
+      "right": 3
+    }
+  },
+
+  "display": {
+    "separator": "  \u001b[38;5;147m│\u001b[0m  ",
+    "color": {
+      "keys": "38;5;111"
+    },
+    "key": {
+      "width": 20
+    }
+  },
+
+  "modules": [
+
+    // ── HEADER ───────────────────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m╭──────────────────────\u001b[0m \u001b[1;38;5;183mOOZESOFT\u001b[0m \u001b[38;5;147m────────────────────────╮\u001b[0m"
+    },
+    {
+      "type": "title",
+      "format": "\u001b[38;5;147m│\u001b[0m                   \u001b[1;38;5;255m{user-name}\u001b[0m \u001b[38;5;218m@\u001b[0m \u001b[1;38;5;255m{host-name}\u001b[0m                      \u001b[38;5;147m│\u001b[0m"
+    },
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m╰───────────────────\u001b[0m \u001b[38;5;245mSYSTEM PROFILE\u001b[0m \u001b[38;5;147m─────────────────────╯\u001b[0m"
+    },
+
+    // ── SOFTWARE ─────────────────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m╭─\u001b[0m \u001b[1;38;5;183m01\u001b[0m \u001b[1;38;5;255mSOFTWARE\u001b[0m \u001b[38;5;147m────────────────────────────────────────╮\u001b[0m"
+    },
+    {
+      "type": "os",
+      "key": "  󰣐 OS",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "kernel",
+      "key": "  󰒓 Kernel",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "packages",
+      "key": "  󰏖 Packages",
+      "keyColor": "38;5;111",
+      "format": "{all}"
+    },
+    {
+      "type": "shell",
+      "key": "  󰞷 Shell",
+      "keyColor": "38;5;111"
+    },
+
+    // ── DESKTOP & ENVIRONMENT ─────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m├─\u001b[0m \u001b[1;38;5;183m02\u001b[0m \u001b[1;38;5;255mDESKTOP & ENVIRONMENT\u001b[0m \u001b[38;5;147m───────────────────────────┤\u001b[0m"
+    },
+    {
+      "type": "de",
+      "key": "  󰀻 Desktop",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "wm",
+      "key": "  │ ├󰨇 WM",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "lm",
+      "key": "  │ ├󰧨 Login Manager",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "wmtheme",
+      "key": "  │ ├󰉼 Theme",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "icons",
+      "key": "  │ ├󰀻 Icons",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "terminal",
+      "key": "  │ ├󰆍 Terminal",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "wallpaper",
+      "key": "  │ └󰸉 Wallpaper",
+      "keyColor": "38;5;111"
+    },
+
+    // ── HARDWARE ──────────────────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m├─\u001b[0m \u001b[1;38;5;183m03\u001b[0m \u001b[1;38;5;255mHARDWARE\u001b[0m \u001b[38;5;147m────────────────────────────────────────┤\u001b[0m"
+    },
+    {
+      "type": "host",
+      "key": "  󰍹 PC Host",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "cpu",
+      "key": "  │ ├󰍛 CPU",
+      "keyColor": "38;5;111",
+      "format": "{1}"
+    },
+    {
+      "type": "gpu",
+      "key": "  │ ├󰢮 GPU",
+      "keyColor": "38;5;111",
+      "format": "{2}"
+    },
+    {
+      "type": "disk",
+      "key": "  │ ├󰋊 Disk",
+      "keyColor": "38;5;111",
+      "format": "{1} / {2} ({3})"
+    },
+    {
+      "type": "memory",
+      "key": "  │ ├󰑭 Memory",
+      "keyColor": "38;5;111"
+    },
+    {
+      "type": "swap",
+      "key": "  │ └󰓡 Swap",
+      "keyColor": "38;5;111"
+    },
+
+    // ── SESSION ───────────────────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m├─\u001b[0m \u001b[1;38;5;183m04\u001b[0m \u001b[1;38;5;255mSESSION\u001b[0m \u001b[38;5;147m─────────────────────────────────────────┤\u001b[0m"
+    },
+    {
+      "type": "uptime",
+      "key": "  󰅐 Uptime",
+      "keyColor": "38;5;111"
+    },
+
+    // ── FOOTER ────────────────────────────────────────────────────────
+
+    {
+      "type": "custom",
+      "format": "\u001b[38;5;147m╰──────────────────────────────────────────────────────╯\u001b[0m"
+    },
+    // {
+    //   "type": "custom",
+    //   "format": "                  \u001b[38;5;218mOozeShell\u001b[0m \u001b[38;5;245m·\u001b[0m \u001b[38;5;183mNixOS\u001b[0m"
+    // },
+    // {
+    //   "type": "colors",
+    //   "symbol": "square",
+    //   "paddingLeft": 3
+    // }
+    {
+      "type": "custom",
+      "format": "        \u001b[1m󰣐   󰞅   󰤄   󰅶   󰂰   󰌪   󰅵   󰂰   󰅶   󰤄   󰞅   󰣐\u001b[0m"
+    }
+
+
+  ]
+}
