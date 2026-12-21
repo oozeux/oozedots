@@ -27,7 +27,7 @@ Para borrar el entorno: `rm -rf ~/.local/share/oozedots/venv`.
 
 Cada pantalla tiene cabecera (`◆ OOZEDOTS · sección`, sistema a la derecha), contenido y barra de teclas de dos líneas: la primera cambia según lo enfocado y la segunda lista las teclas de siempre.
 
-* **Inicio:** una acción principal (`Empezar`, o `Instalar de nuevo` si ya hay instalación) y un menú numerado: probar sin cambiar nada, actualizar, desinstalar, registros, ayuda y salir. Actualizar y Desinstalar se activan solo con una instalación. Con instalación muestra estado, componentes y una comprobación de novedades. El logo ANSI (`tui/assets/Ooze.ans`) aparece a la derecha solo si la terminal mide 92 columnas o más.
+* **Inicio:** una acción principal (`Empezar`, o `Instalar de nuevo` si ya hay instalación) y un menú numerado: probar sin cambiar nada, actualizar, desinstalar, registros, ayuda y salir. Actualizar y Desinstalar se activan solo con una instalación. Con instalación muestra estado, componentes y una comprobación de novedades. Con 100 columnas o más aparece una columna lateral con el logo ANSI (`tui/assets/Ooze.ans`), los datos del equipo y los componentes; con menos, esa columna baja debajo del menú y el logo se oculta.
 * **Instalar / Probar:** asistente de un paso por pantalla: Perfil (Recomendado, Mínimo, A mi manera), Componentes (solo en «A mi manera»), Revisión e Instalar. La revisión ofrece instalar, probar sin cambiar nada (`--emulate`) o ver el plan (`--dry-run`). En NixOS y otras distros solo aparecen las opciones que aplican.
 * **Ejecución:** lista de pasos con nombre (los pendientes salen del plan previsto), barra de progreso, qué pasa ahora y registro en vivo. `C` cancela, `L` abre el registro completo, `Enter` o `Esc` vuelven al inicio al terminar.
 * **Actualizar y Desinstalar:** opciones con casillas y acciones numeradas; las que cambian algo piden confirmar.
@@ -55,6 +55,33 @@ tui/
 ├── assets/Ooze.ans   logo ANSI del inicio
 └── screens/          home, wizard, forms, run, logs, modals
 ```
+
+### Pantalla de inicio (`screens/home.py`)
+
+```text
+╭───────────────────────────────────────────────────────╮
+│ ◆ OOZEDOTS · Inicio                          sistema  │
+│ subtítulo                                             │
+├───────────────────────────┬───────────────────────────┤
+│ columna principal         │ columna lateral           │
+│  · saludo / estado        │  · logo                   │
+│  · menú                   │  · Tu equipo              │
+│  · Sobre esta opción      │  · Componentes            │
+├───────────────────────────┴───────────────────────────┤
+│ barra de teclas                                       │
+╰───────────────────────────────────────────────────────╯
+```
+
+| Bloque | Qué hace |
+| --- | --- |
+| composición | Arma la pantalla: `#home-main` (saludo, comprobación de novedades, menú y panel de descripción) y `#home-side` (logo y paneles de datos), dentro de un área con desplazamiento. |
+| redimensionado | `on_resize` compara el ancho con `WIDE_FROM` (100). Si es menor, añade la clase `narrow` a la pantalla y el CSS apila la columna lateral debajo del menú. También limita la altura del área de contenido (`CHROME_ROWS` reserva cabecera, teclas y márgenes): el marco se ajusta al contenido y queda centrado, y solo desplaza si la terminal es baja. |
+| menú | `build_menu` crea los `Choice`. El menú usa `stack=True` (descripción en una segunda línea) y `spacing=1` (línea en blanco entre opciones). |
+| paneles | `render_machine` muestra sistema, equipo, kernel, sesión, GPU, memoria y disco (avisa si quedan menos de `LOW_DISK_GB`). `render_parts` muestra los componentes con ✓ o ·. `preview_for` y `on_choice_list_highlighted` actualizan «Sobre esta opción» según la opción resaltada. |
+| estado | `load_status` lee la instalación, actualiza saludo, componentes y menú; `load_check` busca novedades. `load_machine` lee los datos del equipo en segundo plano. |
+| acciones | `action_go` valida que la opción esté habilitada y navega. |
+
+Piezas nuevas en `widgets.py`: `gradient` (texto con degradado, usado en la cabecera), `Panel` (tarjeta con título que recorta con «…» lo que no cabe) y los parámetros `stack` y `spacing` de `ChoiceList`. `Header` acepta un `subtitle` opcional (la cabecera pasa a 3 filas). `system.read_machine` devuelve un `Machine` con los datos mostrados. `Frame` es el marco único de todas las pantallas (con la clase `fit`, como en el inicio, se ajusta a su contenido en vez de ocupar todo el alto): borde redondeado de hasta 124 columnas con una fila libre arriba y abajo; la cabecera, el contenido y la barra de teclas quedan separados por divisores internos. `Header` deja una fila libre sobre el título.
 
 ### Bloques de `oozedots` (arranque)
 

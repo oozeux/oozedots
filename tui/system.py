@@ -2,8 +2,10 @@ import asyncio
 import datetime
 import glob
 import os
+import platform
 import re
 import shutil
+import socket
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +52,18 @@ class CheckResult:
     message: str = ""
 
 
+@dataclass(frozen=True)
+class Machine:
+    host: str = "—"
+    kernel: str = "—"
+    session: str = "—"
+    shell: str = "—"
+    gpu: str = "—"
+    memory: str = "—"
+    disk: str = "—"
+    disk_free_gb: float = 0.0
+
+
 # ── Bloque: detección del sistema ──
 
 
@@ -90,6 +104,46 @@ def detect_system() -> SystemInfo:
     eac = cachyos and (config.REPO / "cachyos-eac.zsh").is_file() and (config.REPO / "cachyeac.sh").is_file()
     label = {"arch": "CachyOS" if cachyos else "Arch Linux", "nixos": "NixOS"}.get(kind) or osr.get("PRETTY_NAME", "Linux")
     return SystemInfo(kind, label, cachyos, helper, nvidia, eac)
+
+
+# ── Bloque: datos del equipo ──
+
+GPU_VENDORS = {"0x10de": "NVIDIA", "0x1002": "AMD", "0x8086": "Intel"}
+
+
+def detect_gpu() -> str:
+    found: list[str] = []
+    for vendor in sorted(glob.glob("/sys/class/drm/card[0-9]*/device/vendor")):
+        try:
+            name = GPU_VENDORS.get(Path(vendor).read_text().strip())
+        except OSError:
+            continue
+        if name and name not in found:
+            found.append(name)
+    return " + ".join(found) or "—"
+
+
+def read_memory() -> str:
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                return f"{int(line.split()[1]) / 1024 / 1024:.1f} GB"
+    except (OSError, ValueError):
+        pass
+    return "—"
+
+
+def read_machine() -> Machine:
+    session = os.environ.get("XDG_CURRENT_DESKTOP") or os.environ.get("XDG_SESSION_TYPE") or "—"
+    shell = Path(os.environ.get("SHELL", "")).name or "—"
+    disk, free = "—", 0.0
+    try:
+        usage = shutil.disk_usage(config.HOME)
+        free = usage.free / 1024**3
+        disk = f"{free:.0f} GB libres de {usage.total / 1024**3:.0f} GB"
+    except OSError:
+        pass
+    return Machine(socket.gethostname() or "—", platform.release() or "—", session, shell, detect_gpu(), read_memory(), disk, free)
 
 
 # ── Bloque: estado de la instalación ──

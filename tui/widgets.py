@@ -23,6 +23,7 @@ ERR = "#f07178"
 MUTED = "#8a8a8a"
 FAINT = "#5c5c5c"
 RULE = "#4a4a4a"
+VIOLET = "#cba6f7"
 
 GENERAL = (("Tab", "siguiente"), ("Esc", "volver"), ("?", "ayuda"))
 HOME_GENERAL = (("Tab", "siguiente"), ("q", "salir"), ("?", "ayuda"))
@@ -56,6 +57,17 @@ def load_logo() -> Text | None:
     return logo
 
 
+def gradient(text: str, start: str, end: str, style: str = "bold") -> Text:
+    a = [int(start[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(end[i:i + 2], 16) for i in (1, 3, 5)]
+    out = Text(no_wrap=True)
+    last = max(1, len(text) - 1)
+    for k, char in enumerate(text):
+        mix = "#%02x%02x%02x" % tuple(round(x + (y - x) * k / last) for x, y in zip(a, b))
+        out.append(char, style=f"{style} {mix}")
+    return out
+
+
 def status_mark(ok: bool) -> Text:
     return Text("✓ ", style=OK) if ok else Text("· ", style=FAINT)
 
@@ -64,28 +76,34 @@ def status_mark(ok: bool) -> Text:
 
 
 class Frame(Vertical):
-    DEFAULT_CSS = "Frame { width: 100%; max-width: 104; height: 100%; }"
+    DEFAULT_CSS = "Frame { width: 100%; max-width: 124; height: 1fr; margin: 1 0; border: round #3c8a96; }"
 
 
 class Header(Widget):
-    DEFAULT_CSS = "Header { height: 2; padding: 0 1; border-bottom: solid #4a4a4a; }"
+    DEFAULT_CSS = "Header { height: 3; padding: 1 1 0 1; border-bottom: solid #4a4a4a; }"
     section = reactive("")
     tail = reactive("")
 
-    def __init__(self, section: str, tail: str = "", **kwargs):
+    def __init__(self, section: str, tail: str = "", subtitle: str = "", **kwargs):
         super().__init__(**kwargs)
         self.section = section
         self.tail = tail
+        self.subtitle = subtitle
+        if subtitle:
+            self.styles.height = 4
 
     def render(self) -> Text:
         text = Text(no_wrap=True, overflow="ellipsis")
-        text.append("◆ OOZEDOTS", style=f"bold {ACCENT}")
+        text.append("◆ ", style=f"bold {ACCENT}")
+        text.append_text(gradient("OOZEDOTS", ACCENT, VIOLET))
         text.append(" · ", style=FAINT)
         text.append(self.section, style="bold")
         gap = self.content_size.width - text.cell_len - cell_len(self.tail)
         if self.tail and gap > 1:
             text.append(" " * gap)
             text.append(self.tail, style=MUTED)
+        if self.subtitle:
+            text.append("\n" + self.subtitle, style=MUTED)
         return text
 
 
@@ -166,6 +184,43 @@ class Card(VerticalScroll, can_focus=False):
         self.styles.max_height = plain.count("\n") + 3
         for inner in self.query(Static):
             inner.update(text)
+
+
+class Panel(Widget):
+    DEFAULT_CSS = "Panel { height: auto; border: round #4a4a4a; border-title-color: #56c8d8; padding: 0 1; }"
+
+    def __init__(self, title: str, **kwargs):
+        super().__init__(**kwargs)
+        self.border_title = title
+        self.lines: list[Text] = []
+
+    def show_rows(self, rows) -> None:
+        width = max((cell_len(label) for label, _ in rows), default=0)
+        lines = []
+        for label, value in rows:
+            line = Text(pad(label, width) + "  ", style=MUTED)
+            line.append_text(value) if isinstance(value, Text) else line.append(value)
+            lines.append(line)
+        self.show_lines(lines)
+
+    def show_lines(self, lines) -> None:
+        self.lines = [line if isinstance(line, Text) else Text(line) for line in lines]
+        self.refresh(layout=True)
+
+    def get_content_height(self, container, viewport, width: int) -> int:
+        return max(1, len(self.lines))
+
+    def render(self) -> Text:
+        width = max(self.content_size.width, 1)
+        out = Text(no_wrap=True, overflow="crop")
+        for n, line in enumerate(self.lines):
+            if n:
+                out.append("\n")
+            row = line.copy()
+            row.no_wrap = True
+            row.truncate(width, overflow="ellipsis")
+            out.append_text(row)
+        return out
 
 
 class Spinner(Static):
@@ -276,8 +331,10 @@ class ChoiceList(Widget, can_focus=True):
             super().__init__()
             self.choice = choice
 
-    def __init__(self, items=(), *, digits: str = "choose", enter: str = "elegir", **kwargs):
+    def __init__(self, items=(), *, digits: str = "choose", enter: str = "elegir", stack: bool = False, spacing: int = 0, **kwargs):
         super().__init__(**kwargs)
+        self.stack = stack
+        self.spacing = spacing
         self.items: list[Choice] = []
         self.sel = 0
         self.first_line = 0
@@ -471,14 +528,19 @@ class ChoiceList(Widget, can_focus=True):
                 lines.append(Text(""))
                 i += 1
                 continue
-            row = self._segment(c, selected, colw)
-            if c.desc:
-                shade = FAINT if not c.enabled else ("#c8c8c8" if selected else MUTED)
+            row = self._segment(c, selected, 0 if self.stack else colw)
+            shade = FAINT if not c.enabled else ("#c8c8c8" if selected else MUTED)
+            parts = [row]
+            if c.desc and self.stack:
+                parts.append(Text(" " * cell_len(self._head(c, selected)) + c.desc, style=shade, no_wrap=True))
+            elif c.desc:
                 row.append("  " + c.desc, style=shade)
-            row.truncate(width, overflow="ellipsis")
-            spans[len(lines)] = [(0, width, i)]
-            ranges[i] = (start, len(lines))
-            lines.append(row)
+            for part in parts:
+                part.truncate(width, overflow="ellipsis")
+                spans[len(lines)] = [(0, width, i)]
+                lines.append(part)
+            ranges[i] = (start, len(lines) - 1)
+            lines.extend(Text("") for _ in range(self.spacing))
             i += 1
         while lines and not lines[-1].plain:
             lines.pop()
