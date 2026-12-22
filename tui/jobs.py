@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from . import config
+from .askpass import Askpass
 
 # ── Módulo: jobs ──
 
@@ -24,6 +25,7 @@ class Job:
         self.step = (0, 0, "")
         self.returncode: int | None = None
         self.cancelled = False
+        self.askpass: Askpass | None = None
         self.started = 0.0
         self.ended = 0.0
         self.log_path = config.LOG_DIR / f"{kind}-{time.strftime('%Y%m%d-%H%M%S')}.log"
@@ -40,6 +42,8 @@ class Job:
         config.LOG_DIR.mkdir(parents=True, exist_ok=True)
         self._log_handle = open(self.log_path, "wb")
         env = {**os.environ, **config.SCRIPT_ENV, "OOZE_EVENTS": str(self.events_path), "COLUMNS": "100", "LINES": "50"}
+        if self.askpass:
+            env.update(self.askpass.env)
         self._proc = subprocess.Popen(
             self.argv,
             stdin=subprocess.DEVNULL,
@@ -130,6 +134,8 @@ class Job:
                 self.step = value
 
     def _finish(self) -> None:
+        if self.askpass:
+            self.askpass.close()
         if self._log_handle:
             self._log_handle.close()
         try:

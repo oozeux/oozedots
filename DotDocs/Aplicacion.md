@@ -38,8 +38,13 @@ veces) cancelar, `q` salir.
 - **Progreso:** `ui_phase` y `ui_step` (lib/ui.sh) escriben líneas
   `phase|i|n|título` y `step|i|n|título` en el archivo de `OOZE_EVENTS`, que la
   aplicación lee para las barras. Sin esa variable no pasa nada.
-- **sudo:** si hace falta, la aplicación sale un momento de la pantalla completa
-  para pedir la contraseña y los scripts reutilizan la sesión.
+- **sudo:** si hace falta, la aplicación pide la contraseña en un cuadro propio.
+  Las tareas corren sin terminal, así que no pueden reutilizar la sesión de
+  `sudo`: `tui/askpass.py` les antepone en el `PATH` un `sudo` que usa
+  `SUDO_ASKPASS`, también para `paru` y `makepkg`. La contraseña se guarda en un
+  archivo con permisos `600` en `$XDG_RUNTIME_DIR` (o `/tmp`) y se borra al
+  terminar la tarea o cerrar la aplicación; si el proceso muere de golpe, puede
+  quedar hasta que se limpie esa carpeta.
 - **Catálogo:** `lib/catalog.sh` es la lista de programas compartida por el
   instalador y la aplicación.
 

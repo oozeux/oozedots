@@ -45,6 +45,7 @@ requirements.txt      dependencia de Python (textual)
 tui/
 ├── __main__.py       argumentos y arranque de la app
 ├── app.py            aplicación: navegación, sudo, lanzamiento de tareas
+├── askpass.py        contraseña de sudo para las tareas sin terminal
 ├── config.py         rutas y constantes
 ├── system.py         detección de sistema, estado, búsqueda de novedades
 ├── catalog.py        lee lib/catalog.sh (listas de programas)
@@ -103,7 +104,7 @@ Piezas nuevas en `widgets.py`: `gradient` (texto con degradado, usado en la cabe
 * **`screens/wizard.py`**: asistente de instalación (Perfil, Componentes, Revisión). Construye `InstallOptions` y lanza el trabajo con el plan de pasos de `options.install_plan`.
 * **`screens/forms.py`**: pantallas de actualizar y desinstalar.
 * **`screens/run.py`**: pantalla de ejecución; un temporizador de 0,1 s lee el trabajo y refresca pasos, progreso y registro. `FRIENDLY` traduce los títulos del script a nombres y explicaciones para el usuario.
-* **`app.py`**: `ensure_sudo` suspende el TUI para pedir la contraseña en la terminal real; `run_job` abre la pantalla de ejecución.
+* **`app.py`**: `run_job` pide la contraseña con `PasswordModal` si `sudo` la requiere y abre la pantalla de ejecución.
 
 ## Cómo se conecta con los scripts
 

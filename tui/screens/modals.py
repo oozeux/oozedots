@@ -1,10 +1,13 @@
+import asyncio
+
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
 from textual.screen import ModalScreen
-from textual.widgets import SelectionList, Static
+from textual.widgets import Input, SelectionList, Static
 
+from .. import askpass
 from ..widgets import ACCENT, ERR, MUTED, Choice, ChoiceList
 
 # ── Módulo: modals ──
@@ -56,6 +59,37 @@ class MessageModal(ModalScreen[None]):
             yield Static(Text("Enter o Esc para cerrar", style=MUTED))
 
     def action_close(self) -> None:
+        self.dismiss(None)
+
+
+class PasswordModal(ModalScreen[str | None]):
+    BINDINGS = [Binding("escape", "cancel", "Cancelar")]
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="modal"):
+            yield Static(Text("Permisos de administrador", style=f"bold {ACCENT}"), id="modal-title")
+            yield Static(Text("Esta tarea necesita tu contraseña de usuario para usar sudo."), id="modal-body")
+            yield Input(password=True, placeholder="Contraseña", id="password")
+            yield Static(Text("Enter confirma   Esc cancela", style=MUTED), id="modal-hint")
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
+        field = event.input
+        hint = self.query_one("#modal-hint", Static)
+        field.disabled = True
+        hint.update(Text("Comprobando…", style=MUTED))
+        if await asyncio.to_thread(askpass.password_valid, event.value):
+            if self.is_current:
+                self.dismiss(event.value)
+            return
+        field.disabled = False
+        field.clear()
+        field.focus()
+        hint.update(Text("No se pudo validar. Inténtalo de nuevo o pulsa Esc.", style=ERR))
+
+    def action_cancel(self) -> None:
         self.dismiss(None)
 
 

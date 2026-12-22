@@ -213,11 +213,7 @@ async def check_updates() -> CheckResult:
     return parse_check(out.decode("utf-8", "replace"))
 
 
-# ── Bloque: sudo y acceso directo ~/dotfiles ──
-
-
-def sudo_ready() -> bool:
-    return subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0
+# ── Bloque: acceso directo ~/dotfiles ──
 
 
 def needs_dotfiles_link() -> bool:

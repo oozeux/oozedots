@@ -8,13 +8,13 @@ from textual.binding import Binding
 from textual.screen import ModalScreen
 from textual.theme import Theme
 
-from . import config, system
+from . import askpass, config, system
 from .catalog import load_catalog
 from .jobs import Job
 from .screens.forms import UninstallScreen, UpdateScreen
 from .screens.home import HomeScreen
 from .screens.logs import LogsScreen
-from .screens.modals import ConfirmModal, MessageModal
+from .screens.modals import ConfirmModal, MessageModal, PasswordModal
 from .screens.run import RunScreen
 from .screens.wizard import WizardScreen
 
@@ -129,17 +129,6 @@ class OozeDotsApp(App):
 
     # ── Bloque: tareas ──
 
-    def ensure_sudo(self) -> bool:
-        if system.sudo_ready():
-            return True
-        with self.suspend():
-            print("\nSe necesitan permisos de administrador.")
-            print("Escribe tu contraseña (no se ve al escribir) y pulsa Enter.\n")
-            ok = subprocess.run(["sudo", "-v"]).returncode == 0
-        if not ok:
-            self.notify("No se obtuvieron permisos de administrador.", severity="error")
-        return ok
-
     def write_preset(self, text: str) -> Path:
         handle = tempfile.NamedTemporaryFile("w", prefix="oozedots-preset-", suffix=".conf", delete=False, encoding="utf-8")
         with handle:
@@ -150,8 +139,18 @@ class OozeDotsApp(App):
         if self.current_job and self.current_job.running:
             self.notify("Ya hay una tarea en curso.", severity="warning")
             return
-        if needs_sudo and not self.ensure_sudo():
+        if needs_sudo and askpass.password_required():
+            self.push_screen(PasswordModal(), lambda password: self.authorize_job(job, password))
             return
+        self.start_job(job)
+
+    def authorize_job(self, job: Job, password: str | None) -> None:
+        if password is None:
+            return
+        job.askpass = askpass.Askpass(password)
+        self.start_job(job)
+
+    def start_job(self, job: Job) -> None:
         self.current_job = job
         self.push_screen(RunScreen(job))
 
